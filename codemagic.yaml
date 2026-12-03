@@ -1,0 +1,28 @@
+workflows:
+  ios-native-simulator:
+    name: Native iOS (simulator build)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Build for the iOS Simulator (unsigned)
+        script: |
+          mkdir -p build
+          set -o pipefail
+          xcodebuild \
+            -project BroilerFarm.xcodeproj \
+            -scheme BroilerFarm \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee build/xcodebuild.log || { echo "BUILD FAILED - last 80 lines:"; tail -n 80 build/xcodebuild.log; exit 1; }
+      - name: Zip the app for Appetize
+        script: |
+          cd build/Build/Products/Debug-iphonesimulator
+          zip -r "$CM_BUILD_DIR/App.app.zip" BroilerFarm.app
+    artifacts:
+      - App.app.zip
+      - build/xcodebuild.log
