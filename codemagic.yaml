@@ -26,3 +26,43 @@ workflows:
     artifacts:
       - App.app.zip
       - build/xcodebuild.log
+
+  ios-app-store:
+    name: iOS App Store (TestFlight)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    # The name must match the key added in Codemagic: Teams > Personal account > Integrations > Apple Developer Portal.
+    integrations:
+      app_store_connect: Broiler Farm ASC
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.broilerfarmmanager.ios
+    scripts:
+      - name: Set up signing on the Xcode project
+        script: xcode-project use-profiles
+      - name: Unique build number and export-compliance flag
+        script: |
+          python3 - <<'PY'
+          import os, re
+          p = "BroilerFarm.xcodeproj/project.pbxproj"
+          s = open(p, encoding="utf-8").read()
+          s = re.sub(r"CURRENT_PROJECT_VERSION = [0-9]+;", "CURRENT_PROJECT_VERSION = %s;" % os.environ["PROJECT_BUILD_NUMBER"], s)
+          if "ITSAppUsesNonExemptEncryption" not in s:
+              s = s.replace('INFOPLIST_KEY_CFBundleDisplayName = "Broiler Farm";',
+                            'INFOPLIST_KEY_CFBundleDisplayName = "Broiler Farm";\n\t\t\t\tINFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;')
+          open(p, "w", encoding="utf-8").write(s)
+          PY
+      - name: Build the signed .ipa
+        script: |
+          xcode-project build-ipa \
+            --project BroilerFarm.xcodeproj \
+            --scheme BroilerFarm
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false

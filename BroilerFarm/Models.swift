@@ -15,7 +15,11 @@ extension KeyedDecodingContainer {
         return 0
     }
 
-    func int(_ key: Key) -> Int { Int(dbl(key)) }
+    func int(_ key: Key) -> Int {
+        if let exact = try? decodeIfPresent(Int.self, forKey: key) { return exact }
+        let d = dbl(key)
+        return d.isFinite && abs(d) < 9.2e18 ? Int(d) : 0
+    }
 
     func flag(_ key: Key) -> Bool {
         (try? decodeIfPresent(Bool.self, forKey: key)) ?? false

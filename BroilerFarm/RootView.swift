@@ -2,20 +2,25 @@ import SwiftUI
 
 enum Route: Hashable {
     case disinfection, medicine, dailyLog, flocks, productivity, sales
-    case houses, storage, economy, reports, settings
+    case houses, storage, registration, settings, houseRegistration, flockList
+    case storageFeed, storagePharmacy
+    case sellRecords, disinfectionRecords
+    case vaccinationRecords, treatmentRecords, medicineCalendar
 
     var titleKey: String {
         switch self {
-        case .disinfection: return "t_disinfection"
-        case .medicine: return "t_medicine"
+        case .disinfection, .disinfectionRecords: return "t_disinfection"
+        case .medicine, .vaccinationRecords, .treatmentRecords, .medicineCalendar: return "t_medicine"
         case .dailyLog: return "t_daily"
         case .flocks: return "t_flocks"
         case .productivity: return "t_productivity"
-        case .sales: return "t_sales"
+        case .sales, .sellRecords: return "t_sales"
         case .houses: return "t_houses"
         case .storage: return "t_storage"
-        case .economy: return "t_economy"
-        case .reports: return "t_reports"
+        case .registration: return "t_flocks"
+        case .houseRegistration: return "t_houses"
+        case .flockList: return "t_flocks"
+        case .storageFeed, .storagePharmacy: return "t_storage"
         case .settings: return "settings"
         }
     }
@@ -24,33 +29,67 @@ enum Route: Hashable {
 struct RootView: View {
     @EnvironmentObject private var auth: AuthService
     @EnvironmentObject private var store: FarmStore
+    @EnvironmentObject private var app: AppState
+    @AppStorage("bfm.lang") private var lang = ""
 
     var body: some View {
         Group {
-            if auth.isSignedIn {
-                MainView()
-            } else {
-                LoginView()
+            switch app.stage {
+            case .welcome: WelcomeView()
+            case .login: LoginView()
+            case .register: UserRegistrationView()
+            case .pinLock: PinLoginView()
+            case .securitySetup: SecuritySetupView()
+            case .main: MainView()
             }
         }
+        .id(lang)
+        .animation(.easeInOut(duration: 0.15), value: app.stage)
         .onChange(of: auth.isSignedIn) { _, signedIn in
-            if !signedIn { store.clear() }
+            if !signedIn {
+                store.clear()
+                app.path = []
+                if app.stage == .main || app.stage == .securitySetup { app.stage = .login }
+            }
         }
     }
 }
 
 struct MainView: View {
+    @EnvironmentObject private var auth: AuthService
     @EnvironmentObject private var store: FarmStore
+    @EnvironmentObject private var app: AppState
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var toastMessage: String?
 
     var body: some View {
-        NavigationStack {
-            HomeView()
+        NavigationStack(path: $app.path) {
+            MenuView()
                 .navigationDestination(for: Route.self) { route in
                     destination(route)
                 }
         }
+        .toast($toastMessage)
         .task {
+            if let notice = app.notice {
+                toastMessage = notice
+                app.notice = nil
+            }
+            app.guardSession(auth: auth)
             await store.load()
+            await Reminders.refresh(api: store.api)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                app.guardSession(auth: auth)
+                Task { await Reminders.refresh(api: store.api) }
+            }
+        }
+        .onChange(of: app.notice) { _, notice in
+            if let notice {
+                toastMessage = notice
+                app.notice = nil
+            }
         }
     }
 
@@ -66,19 +105,35 @@ struct MainView: View {
         case .productivity:
             ProductivityView()
         case .houses:
-            HousesView()
+            HouseListView()
         case .storage:
-            StorageView()
+            StorageRegistrationView()
+        case .storageFeed:
+            StorageFeedOverviewView()
+        case .storagePharmacy:
+            StoragePharmacyHistoryView()
         case .medicine:
-            MedicineView()
+            MedicineRegistrationView()
+        case .vaccinationRecords:
+            MedicineRecordsView(initialType: "vaccination")
+        case .treatmentRecords:
+            MedicineRecordsView(initialType: "treatment")
+        case .medicineCalendar:
+            ComingSoonView(title: AL.t("cal_title"))
         case .disinfection:
-            DisinfectionView()
+            DisinfectionRegistrationView()
+        case .disinfectionRecords:
+            DisinfectionRecordsView()
         case .sales:
-            SalesView()
-        case .economy:
-            EconomyView()
-        case .reports:
-            ReportsView()
+            SellRegistrationView()
+        case .sellRecords:
+            SellRecordsView()
+        case .registration:
+            FlockRegistrationView()
+        case .houseRegistration:
+            HouseRegistrationView()
+        case .flockList:
+            FlockListView()
         }
     }
 }

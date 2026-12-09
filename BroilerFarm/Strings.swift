@@ -3,7 +3,7 @@ import Foundation
 /// Tiny localisation helper (en / uk / da). Falls back to English.
 enum L {
     static var code: String {
-        let raw = Locale.preferredLanguages.first ?? "en"
+        let raw = UserDefaults.standard.string(forKey: "bfm.lang") ?? Locale.preferredLanguages.first ?? "en"
         let short = String(raw.prefix(2))
         return ["en", "uk", "da"].contains(short) ? short : "en"
     }
