@@ -33,7 +33,7 @@ workflows:
     max_build_duration: 60
     # The name must match the key added in Codemagic: Teams > Personal account > Integrations > Apple Developer Portal.
     integrations:
-      app_store_connect: Broiler Farm ASC
+      app_store_connect: Anastasiia Koniaieva
     environment:
       xcode: latest
       ios_signing:
