@@ -115,7 +115,9 @@ private struct ProdLineChart: View {
         let values = lines.filter { $0.right == right }.flatMap { $0.pts.map { $0.y } }
         guard let mn = values.min(), let mx = values.max() else { return nil }
         let pad = (mx - mn) > 0 ? (mx - mn) * 0.08 : max(abs(mx) * 0.05, 1)
-        return (mn - pad, mx + pad)
+        // Weight, feed, water, FCR... are never negative: do not let the padding push the axis below zero.
+        let lo = mn >= 0 ? max(0, mn - pad) : mn - pad
+        return (lo, mx + pad)
     }
 
     private var left: (lo: Double, hi: Double) { span(false) ?? (0, 1) }

@@ -66,6 +66,8 @@ struct SellBundle {
     var logs: [DLEntry] = []
     var sales: [SellRecord] = []
     var treatments: [SellTreatment] = []
+    var houses: [House]?
+    var profiles: [NormProfile] = []
     var loaded = false
 
     private static func fetch<T: Decodable>(_ api: ApiClient, _ path: String) async -> T? {
@@ -77,8 +79,12 @@ struct SellBundle {
         async let daily: DLSnapshot? = fetch(api, "/api/daily-log")
         async let sells: [SellRecord]? = fetch(api, "/api/sells")
         async let treatments: [SellTreatment]? = fetch(api, "/api/medicine/treatments")
+        async let houseList: HousesResponse? = fetch(api, "/api/houses")
+        async let normList: [NormProfile]? = fetch(api, "/api/norm-profiles")
 
         var bundle = SellBundle()
+        bundle.houses = (await houseList)?.houses.filter { !$0.deleted }
+        bundle.profiles = (await normList) ?? []
         bundle.flocks = ((await flockList) ?? []).filter { !$0.deleted }
         bundle.logs = (await daily)?.logs ?? []
         bundle.sales = (await sells) ?? []
@@ -90,7 +96,13 @@ struct SellBundle {
     // MARK: derived (Android: SellRegistrationActivity helpers)
 
     /// Android: flockDao.getHousesWithActiveFlocks
-    var activeFlocks: [Flock] { flocks.filter(isActive) }
+    var activeFlocks: [Flock] {
+        flocks.filter { flock in
+            guard isActive(flock) else { return false }
+            guard let houses else { return true }
+            return houseExists(flock.house, in: houses)
+        }
+    }
 
     func flock(house: String, flockNo: Int) -> Flock? {
         flocks.first { sameHouse($0.house, house) && $0.flockNo == flockNo && !$0.deleted }

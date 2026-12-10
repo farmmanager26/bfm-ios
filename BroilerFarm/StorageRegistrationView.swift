@@ -74,19 +74,42 @@ struct StorageRegistrationView: View {
         return StCat.list(kind, bundle.catalogs, removed: hidden[kind.serverType] ?? [])
     }
 
-    /// Android: refreshMedicineNamesByType
+    /// Android: refreshMedicineNamesByType. With a type chosen the list shows the medicines of that type that were
+    /// registered in the storage before (so a vaccine list holds vaccines only), plus the built-in examples of the type.
     private var medNameItems: [String] {
         let all = StCat.list(.medNames, bundle.catalogs, removed: hidden[StCat.medName] ?? [])
         let code = StCat.storedMedType(medType)
         if code.isEmpty { return all }
+
+        func key(_ s: String) -> String { trimmed(s).lowercased() }
         var seen = Set<String>()
         var names: [String] = []
-        for item in bundle.pharmacy where StCat.storedMedType(item.medicineType) == code {
-            let n = trimmed(item.medicineName)
+        func add(_ raw: String) {
+            let n = trimmed(raw)
             if !n.isEmpty && seen.insert(n.lowercased()).inserted { names.append(n) }
         }
+
+        // registered with this type
+        for item in bundle.pharmacy where StCat.storedMedType(item.medicineType) == code { add(item.medicineName) }
+
+        // built-in examples belong to antibiotics and vitamins only
+        let builtIn = StCat.defaults(.medNames)
+        if code == "antibiotic" {
+            for n in builtIn.prefix(2) { add(n) }
+        } else if code == "vitamin" {
+            for n in builtIn.dropFirst(2) { add(n) }
+        }
+
+        // names added by hand that are not registered under another type
+        var otherTypes = Set<String>()
+        for item in bundle.pharmacy where StCat.storedMedType(item.medicineType) != code { otherTypes.insert(key(item.medicineName)) }
+        let defaultKeys = Set(builtIn.map { key($0) })
+        for n in all where !otherTypes.contains(key(n)) && !defaultKeys.contains(key(n)) { add(n) }
+
+        let hiddenKeys = hidden[StCat.medName] ?? []
+        names = names.filter { !hiddenKeys.contains(key($0)) }
         names.sort { $0.lowercased() < $1.lowercased() }
-        return names.isEmpty ? all : names
+        return names
     }
 
     private var isDisinfectant: Bool { StCat.storedMedType(medType) == "disinfectant" }

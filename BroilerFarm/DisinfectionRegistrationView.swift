@@ -69,6 +69,31 @@ struct DisinfectionRegistrationView: View {
 
     private var uid: String { auth.session?.uid ?? "" }
 
+    private var responsibleKey: String { "bfm.disinfection.responsible." + uid }
+
+    /// Everyone entered before: from the farm's disinfection records plus the names saved on this phone.
+    private var responsibleNames: [String] {
+        var seen = Set<String>()
+        var out: [String] = []
+        let saved = UserDefaults.standard.stringArray(forKey: responsibleKey) ?? []
+        let fromRecords = bundle.records.sorted { $0.dateMillis > $1.dateMillis }.map { $0.responsiblePerson }
+        for raw in saved + fromRecords {
+            let n = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !n.isEmpty && seen.insert(n.lowercased()).inserted { out.append(n) }
+        }
+        return out.sorted { $0.lowercased() < $1.lowercased() }
+    }
+
+    private func rememberResponsible(_ name: String) {
+        let n = trimmed(name)
+        guard !n.isEmpty else { return }
+        var list = UserDefaults.standard.stringArray(forKey: responsibleKey) ?? []
+        if !list.contains(where: { $0.lowercased() == n.lowercased() }) {
+            list.append(n)
+            UserDefaults.standard.set(list, forKey: responsibleKey)
+        }
+    }
+
     private func trimmed(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private var houseNumbers: [String] {
@@ -248,7 +273,22 @@ struct DisinfectionRegistrationView: View {
             }
             .frame(maxWidth: 140)
             StLabeled(label: AL.t("responsible_person")) {
-                StTextBox(placeholder: "", text: $responsible)
+                HStack(spacing: 8) {
+                    StTextBox(placeholder: "", text: $responsible)
+                    // Names typed before are offered as a list (saved with every record).
+                    if !responsibleNames.isEmpty {
+                        Menu {
+                            ForEach(responsibleNames, id: \.self) { name in
+                                Button(name) { responsible = name }
+                            }
+                        } label: {
+                            AIcon(name: "ic_chevron_down", size: 20)
+                                .frame(width: 44, height: 48)
+                                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white))
+                                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(MC.stroke, lineWidth: 1))
+                        }
+                    }
+                }
             }
         }
         .padding(.top, 12)
@@ -508,6 +548,7 @@ struct DisinfectionRegistrationView: View {
         method = ""
         used = ""
         usedUnit = AL.t("unit_ml")
+        rememberResponsible(responsible)
         responsible = ""
         exposure = ""
     }

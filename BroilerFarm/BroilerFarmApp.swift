@@ -21,6 +21,14 @@ struct BroilerFarmApp: App {
                 .environmentObject(store)
                 .environmentObject(app)
                 .tint(AT.teal)
+                // The Android-ported screens use fixed light colours (Android app is light-only).
+                .preferredColorScheme(.light)
+                .onAppear {
+                    // Sheets, alerts and keyboards follow the same light look as the Android app.
+                    for scene in UIApplication.shared.connectedScenes {
+                        (scene as? UIWindowScene)?.windows.forEach { $0.overrideUserInterfaceStyle = .light }
+                    }
+                }
         }
     }
 }

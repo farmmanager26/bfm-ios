@@ -11,6 +11,8 @@ struct FlockRegistrationView: View {
     var editSyncId: String? = nil
     @State private var loadedEdit = false
     @State private var occupiedAlert: String?
+    @State private var sales: [DLSale] = []
+    @State private var autoFlockNo = ""
 
     private static let crosses = ["Arbor Acres", "Ross 308", "Ross 708", "Cobb 500", "Cobb 700", "Hubbard", "Rustic Gold", "Freedom Ranger"]
 
@@ -81,9 +83,60 @@ struct FlockRegistrationView: View {
         return store.flocks.first { !$0.deleted && sameHouse($0.house, trimmed(house)) && isActive($0) }
     }
 
+    private var editedFlock: Flock? {
+        guard let editSyncId else { return nil }
+        return store.flocks.first { $0.syncId == editSyncId }
+    }
+
+    /// Editing a finished flock (sold out / closed) could bring it back to life while another flock already
+    /// stands in the same house: that would give the house two active flocks.
+    private var reactivationConflict: Flock? {
+        guard let edited = editedFlock, !isActive(edited) else { return nil }
+        return store.flocks.first {
+            !$0.deleted && $0.syncId != edited.syncId && sameHouse($0.house, edited.house) && isActive($0)
+        }
+    }
+
     private var houseMessage: String? {
         if trimmed(house).isEmpty { return AL.t("field_required") }
         if let flock = occupiedFlock { return AL.f("house_already_has_active_flock", trimmed(house), flock.flockNo) }
+        if let flock = reactivationConflict { return PX.f("p16_fr_finished_conflict", trimmed(house), flock.flockNo) }
+        return nil
+    }
+
+    /// Birds that already left the flock: dead, culled and sold (edit mode).
+    private var removedBirds: Int {
+        guard let edited = editedFlock else { return 0 }
+        var gone = 0
+        for log in store.logs(for: edited) { gone += log.deadBirds + log.culledBirds }
+        gone += sales.filter { sameHouse($0.houseNumber, edited.house) && $0.flockNo == edited.flockNo }
+            .reduce(0) { $0 + $1.soldCount }
+        return gone
+    }
+
+    private var houseArea: Double {
+        store.houses.first { sameHouse($0.houseNumber, trimmed(house)) }?.areaM2 ?? 0
+    }
+
+    private var dateMessage: String? {
+        let today = Days.start(Date())
+        let day = Days.start(deliveryDate)
+        if day > today { return PX.t("p16_fr_date_future") }
+        if editSyncId == nil {
+            if Days.between(day, today) > 120 { return PX.t("p16_fr_date_old") }
+            let previous = store.flocks
+                .filter { !$0.deleted && sameHouse($0.house, trimmed(house)) }
+                .compactMap { f -> (Int, Date)? in Days.parseDelivery(f.deliveryDate).map { (f.flockNo, $0) } }
+                .max { $0.1 < $1.1 }
+            if let previous, day <= Days.start(previous.1) {
+                return PX.f("p16_fr_date_before_prev", previous.0, Days.shortDayYear(previous.1))
+            }
+        } else if let edited = editedFlock {
+            let first = store.logs(for: edited).map { Days.start($0.date) }.min()
+            if let first, day > first {
+                return PX.f("p16_fr_date_after_logs", Days.shortDayYear(first))
+            }
+        }
         return nil
     }
     private var crossMessage: String? { trimmed(cross).isEmpty ? AL.t("field_required") : nil }
@@ -99,19 +152,23 @@ struct FlockRegistrationView: View {
     private var chicksMessage: String? {
         let t = trimmed(chicks)
         if t.isEmpty { return AL.t("field_required") }
-        if let v = Int(t), (1...200_000).contains(v) { return nil }
-        return AL.t("chick_count_invalid_range")
+        guard let v = Int(t), (1...200_000).contains(v) else { return AL.t("chick_count_invalid_range") }
+        if editSyncId != nil, v < removedBirds { return PX.f("p16_fr_chicks_below_removed", removedBirds) }
+        if houseArea > 0, Double(v) / houseArea > 40 {
+            return PX.f("p16_fr_density", DLNum.fmt(houseArea), Int((houseArea * 40).rounded(.down)))
+        }
+        return nil
     }
 
     private var weightMessage: String? {
         let t = trimmed(avgWeight)
         if t.isEmpty { return AL.t("field_required") }
-        if let v = Int(t), (1...1200).contains(v) { return nil }
-        return AL.t("avg_weight_invalid_range")
+        if let v = Int(t), (20...120).contains(v) { return nil }
+        return PX.t("p16_fr_weight_range")
     }
 
     private var problems: Int {
-        [houseMessage, crossMessage, supplierMessage, flockNoMessage, chicksMessage, weightMessage].filter { $0 != nil }.count
+        [houseMessage, crossMessage, supplierMessage, flockNoMessage, chicksMessage, weightMessage, dateMessage].filter { $0 != nil }.count
     }
 
     private func shown(_ message: String?, blank: Bool) -> String? {
@@ -139,6 +196,7 @@ struct FlockRegistrationView: View {
                             ForEach(houseNumbers, id: \.self) { n in
                                 Button(n) {
                                     house = n
+                                    suggestFlockNo(for: n)
                                     if editSyncId == nil,
                                        let flock = store.flocks.first(where: { !$0.deleted && sameHouse($0.house, n) && isActive($0) }) {
                                         occupiedAlert = AL.f("house_already_has_active_flock", n, flock.flockNo)
@@ -282,10 +340,17 @@ struct FlockRegistrationView: View {
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(MC.stroke, lineWidth: 1))
             }
-            Text(deliveryHint.0)
-                .font(.system(size: 11))
-                .foregroundColor(deliveryHint.1)
-                .padding(.top, 3)
+            if let message = dateMessage {
+                Text(message)
+                    .font(.system(size: 11))
+                    .foregroundColor(AT.error)
+                    .padding(.top, 3)
+            } else {
+                Text(deliveryHint.0)
+                    .font(.system(size: 11))
+                    .foregroundColor(deliveryHint.1)
+                    .padding(.top, 3)
+            }
         }
     }
 
@@ -329,7 +394,7 @@ struct FlockRegistrationView: View {
                     deliveryDate = value
                     showDate = false
                 }
-            ), displayedComponents: .date)
+            ), in: ...Date(), displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .tint(MC.teal)
                 .padding()
@@ -404,10 +469,20 @@ struct FlockRegistrationView: View {
         if store.houses.isEmpty && store.flocks.isEmpty { await store.load() }
         loadSuppliers()
         if editSyncId != nil {
+            if let list: [DLSale] = try? await store.api.get("/api/sells") { sales = list }
             loadForEdit()
         } else if houseNumbers.isEmpty {
             toastMessage = AL.t("register_house_first")
         }
+    }
+
+    /// Next flock number of the house (create mode); a number typed by the user is never overwritten.
+    private func suggestFlockNo(for houseNo: String) {
+        guard editSyncId == nil else { return }
+        if !trimmed(flockNo).isEmpty && flockNo != autoFlockNo { return }
+        let last = store.flocks.filter { !$0.deleted && sameHouse($0.house, houseNo) }.map { $0.flockNo }.max() ?? 0
+        autoFlockNo = String(last + 1)
+        flockNo = autoFlockNo
     }
 
     private func loadForEdit() {
@@ -436,6 +511,11 @@ struct FlockRegistrationView: View {
         let supplierValue = trimmed(supplier)
 
         if let editSyncId {
+            // Never bring a finished flock back while the house already has another active flock.
+            if let other = reactivationConflict {
+                toastMessage = AL.f("error_prefix", PX.f("p16_fr_finished_conflict", trimmed(house), other.flockNo))
+                return
+            }
             // Android: PUT /api/v1/flock-states/{syncId}; house and flock number are immutable.
             busy = true
             defer { busy = false }

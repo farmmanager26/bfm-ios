@@ -12,6 +12,7 @@ struct HouseListView: View {
     @State private var showHelp = false
     @State private var actionsFor: House?
     @State private var deleteTarget: House?
+    @State private var blockedHouse: House?
     @State private var editId: Int?
     @State private var toastMessage: String?
     @State private var deleting = false
@@ -100,7 +101,10 @@ struct HouseListView: View {
                 actionsFor = nil
             }
             Button(AL.t("delete_house"), role: .destructive) {
-                deleteTarget = actionsFor
+                // A house with an active flock cannot be deleted.
+                if let house = actionsFor {
+                    if occupied(house) { blockedHouse = house } else { deleteTarget = house }
+                }
                 actionsFor = nil
             }
             Button(AL.t("cancel"), role: .cancel) { actionsFor = nil }
@@ -112,7 +116,12 @@ struct HouseListView: View {
             }
             Button(AL.t("cancel"), role: .cancel) { deleteTarget = nil }
         } message: {
-            Text(AL.f("delete_house_message", deleteTarget?.houseNumber ?? ""))
+            Text(PX.f("p16_house_delete_confirm", deleteTarget?.houseNumber ?? ""))
+        }
+        .alert(PX.t("p16_house_delete_blocked_title"), isPresented: Binding(get: { blockedHouse != nil }, set: { if !$0 { blockedHouse = nil } })) {
+            Button(AL.t("ok"), role: .cancel) { blockedHouse = nil }
+        } message: {
+            Text(PX.f("p16_house_delete_blocked", blockedHouse?.houseNumber ?? ""))
         }
     }
 
@@ -249,8 +258,26 @@ struct HouseListView: View {
 
     private func delete(_ house: House) async {
         guard !deleting else { return }
+        if occupied(house) {
+            blockedHouse = house
+            return
+        }
         deleting = true
         defer { deleting = false }
+
+        // All data of the house goes with it: its (finished) flocks are deleted first, so nothing stays active
+        // or visible in the daily log, sales and statistics.
+        let leftovers = store.flocks.filter { !$0.deleted && sameHouse($0.house, house.houseNumber) }
+        for flock in leftovers {
+            let body: [String: Any] = [
+                "source": "ANDROID",
+                "clientUpdatedAtMillis": Int(Date().timeIntervalSince1970 * 1000)
+            ]
+            if let data = try? JSONSerialization.data(withJSONObject: body) {
+                try? await store.api.send("DELETE", "/api/v1/flock-states/\(flock.syncId)", body: data)
+            }
+        }
+
         do {
             try await store.api.send("DELETE", "/api/houses/\(house.clientHouseId)")
         } catch let error as ApiError where error.status == 404 {

@@ -23,6 +23,9 @@ private enum DLC {
     static let dot = Color(hex: 0x16A34A)
 }
 
+/// Keyboard focus targets of the daily log (number pads have no Return key, so "Next" lives in the keyboard toolbar).
+enum DLFocus: Hashable { case used, weight, feed, water, dead, culled, temp, humidity, co2 }
+
 extension DLListKind: Identifiable {
     var id: Int { self == .diagnosis ? 0 : 1 }
 }
@@ -47,6 +50,7 @@ struct DailyLogScreen: View {
     @State private var showAdd = false
     @State private var addText = ""
     @State private var dontAsk = false
+    @FocusState private var focus: DLFocus?
 
     init(store: FarmStore) {
         _vm = StateObject(wrappedValue: DailyLogVM(store: store))
@@ -57,14 +61,19 @@ struct DailyLogScreen: View {
             topBar
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    CalendarBanner()
                     weekStrip
                     legend
                     houseAndTime
                     flockPill
                     banner
-                    showFullToggle
-                    tabs
-                    if vm.climateShown { climatePanel } else { mainPanel }
+                    if vm.isBeforePlacement {
+                        beforePlacementNote
+                    } else {
+                        showFullToggle
+                        tabs
+                    }
+                    if vm.climateShown || vm.isBeforePlacement { climatePanel } else { mainPanel }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 4)
@@ -111,9 +120,102 @@ struct DailyLogScreen: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button(AL.t("ok")) { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+                Button(focusIsLast ? AL.t("ok") : PX.t("p16_next")) { focusNext() }
+                    .font(.system(size: 16, weight: .bold))
             }
         }
+        // Auto-advance while typing numbers (Android: DailyLogActivity text watchers).
+        .onChange(of: vm.temp) { old, new in climateAutoAdvance(.temp, old, new) }
+        .onChange(of: vm.humidity) { old, new in climateAutoAdvance(.humidity, old, new) }
+        .onChange(of: vm.co2) { old, new in climateAutoAdvance(.co2, old, new) }
+    }
+
+    // MARK: focus order and auto-advance
+
+    private var focusOrder: [DLFocus] {
+        if vm.isBeforePlacement || vm.climateShown { return [.temp, .humidity, .co2] }
+        var list: [DLFocus] = []
+        if !vm.isCompact {
+            if vm.cardTreatment != nil { list.append(.used) }
+            list += [.weight, .feed, .water]
+        }
+        list += [.dead, .culled]
+        return list
+    }
+
+    private var focusIsLast: Bool {
+        guard let cur = focus, let i = focusOrder.firstIndex(of: cur) else { return true }
+        let last = i + 1 >= focusOrder.count
+        return last && !(cur == .culled && !vm.climateShown && !vm.isBeforePlacement)
+    }
+
+    private func focusNext() {
+        let order = focusOrder
+        guard let cur = focus, let i = order.firstIndex(of: cur) else { focus = nil; return }
+        if i + 1 < order.count {
+            focus = order[i + 1]
+        } else if cur == .culled && !vm.climateShown && !vm.isBeforePlacement {
+            // Android: after the last field of the main tab the climate tab opens on temperature.
+            vm.climateShown = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { focus = .temp }
+        } else {
+            focus = nil
+        }
+    }
+
+    private func matches(_ pattern: String, _ text: String) -> Bool {
+        text.range(of: pattern, options: .regularExpression) != nil
+    }
+
+    /// Android rules: temperature "25" -> adds the decimal separator, "25.3" -> humidity;
+    /// humidity with two digits -> CO2; CO2 with four digits -> keyboard closes (and the entry is reviewed).
+    private func climateAutoAdvance(_ field: DLFocus, _ old: String, _ new: String) {
+        guard focus == field, new.count > old.count else { return }
+        switch field {
+        case .temp:
+            if matches("^[1-4][0-9]$", new) {
+                vm.temp = new + (Locale.current.decimalSeparator ?? ".")
+            } else if matches("^[0-9]{2}[.,][0-9]$", new) {
+                focus = .humidity
+            }
+        case .humidity:
+            if matches("^[0-9]{2}$", new) && new != "10" { focus = .co2 }
+        case .co2:
+            if matches("^[0-9]{4}$", new) {
+                focus = nil
+                if vm.confirmEnabled {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { Task { await vm.save() } }
+                }
+            }
+        default:
+            break
+        }
+    }
+
+    private func focusId(_ field: DLField) -> DLFocus {
+        switch field {
+        case .weight: return .weight
+        case .feed: return .feed
+        case .water: return .water
+        case .dead: return .dead
+        case .culled: return .culled
+        case .temp: return .temp
+        case .humidity: return .humidity
+        case .co2: return .co2
+        case .silo: return .feed
+        }
+    }
+
+    @ViewBuilder
+    private var beforePlacementNote: some View {
+        Text(PX.t("p16_dl_before_placement"))
+            .font(.system(size: 12, weight: .bold))
+            .foregroundColor(Color(hex: 0x8A5A00))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(hex: 0xFFF4D6)))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(hex: 0xF3D58A), lineWidth: 1))
+            .padding(.top, 10)
     }
 
     // MARK: top bar
@@ -413,7 +515,8 @@ struct DailyLogScreen: View {
                     hintLabel(hint)
                 }
                 Spacer(minLength: 4)
-                DLInput(text: text, keyboard: keyboard, hasError: vm.errors[field] != nil, onLeave: onLeave)
+                DLInput(text: text, keyboard: keyboard, hasError: vm.errors[field] != nil, onLeave: onLeave,
+                        focus: $focus, id: focusId(field))
                     .frame(width: 92, height: 44)
                 devLabel(dev)
             }
@@ -449,7 +552,8 @@ struct DailyLogScreen: View {
                 }
                 Spacer(minLength: 4)
                 stepperKey("−") { vm.bump(path, by: -1) }
-                DLInput(text: text, keyboard: .numberPad, hasError: vm.errors[field] != nil, onLeave: nil)
+                DLInput(text: text, keyboard: .numberPad, hasError: vm.errors[field] != nil, onLeave: nil,
+                        focus: $focus, id: focusId(field))
                     .frame(width: 54, height: 44)
                     .padding(.horizontal, 8)
                 stepperKey("+") { vm.bump(path, by: 1) }
@@ -527,7 +631,7 @@ struct DailyLogScreen: View {
                     .font(.system(size: 14, weight: .bold))
                     .foregroundColor(Color(hex: 0x4D4D4D))
                 Spacer(minLength: 4)
-                DLInput(text: $vm.actualUsed, keyboard: .decimalPad, hasError: false, onLeave: nil)
+                DLInput(text: $vm.actualUsed, keyboard: .decimalPad, hasError: false, onLeave: nil, focus: $focus, id: .used)
                     .frame(width: 92, height: 44)
                 Text(vm.cardTreatment?.usedUnit ?? "")
                     .font(.system(size: 14, weight: .bold))
@@ -571,7 +675,8 @@ struct DailyLogScreen: View {
                     HStack(alignment: .top, spacing: 8) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(AL.t("feed_kg")).font(.system(size: 14, weight: .bold)).foregroundColor(DLC.text)
-                            DLInput(text: $vm.feed, keyboard: .decimalPad, hasError: vm.errors[.feed] != nil, onLeave: nil)
+                            DLInput(text: $vm.feed, keyboard: .decimalPad, hasError: vm.errors[.feed] != nil, onLeave: nil,
+                                    focus: $focus, id: .feed)
                                 .frame(height: 44)
                         }
                         VStack(alignment: .leading, spacing: 4) {
@@ -710,6 +815,8 @@ struct DailyLogScreen: View {
             }
         }
         .padding(20)
+        .background(Color.white.ignoresSafeArea())
+        .presentationBackground(Color.white)
         .presentationDetents([.large])
     }
 
@@ -782,8 +889,10 @@ struct DLInput: View {
     var keyboard: UIKeyboardType
     var hasError: Bool
     var onLeave: (() -> Void)?
+    var focus: FocusState<DLFocus?>.Binding
+    var id: DLFocus
 
-    @FocusState private var focused: Bool
+    private var focused: Bool { focus.wrappedValue == id }
 
     var body: some View {
         TextField("", text: $text)
@@ -791,7 +900,7 @@ struct DLInput: View {
             .multilineTextAlignment(.center)
             .font(.system(size: 15))
             .foregroundColor(Color(hex: 0x1F2937))
-            .focused($focused)
+            .focused(focus, equals: id)
             .padding(.horizontal, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white))
@@ -800,8 +909,8 @@ struct DLInput: View {
                     .stroke(hasError ? AT.error : (focused ? Color(hex: 0x1FA99A) : Color(hex: 0xD1D5DB)),
                             lineWidth: (hasError || focused) ? 2 : 1)
             )
-            .onChange(of: focused) { _, isFocused in
-                if !isFocused { onLeave?() }
+            .onChange(of: focus.wrappedValue) { old, new in
+                if old == id, new != id { onLeave?() }
             }
     }
 }

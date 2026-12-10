@@ -76,12 +76,20 @@ struct SellRegistrationView: View {
         return bundle.blockingTreatment(house: trimmed(house), flockNo: n, saleDay: saleDay)
     }
 
+    /// Sale rules that the Android app does not have: date and plausible weight per bird for the age.
+    private var ruleError: String? {
+        guard let flock = selectedFlock else { return nil }
+        let sold: Int = soldCount ?? 0
+        let kg: Double = totalWeight ?? 0
+        return SellRules.check(bundle: bundle, flock: flock, saleDate: date, sold: sold, totalKg: kg)
+    }
+
     private var formValid: Bool {
         let sold: Int = soldCount ?? 0
         let kg: Double = totalWeight ?? 0
         let basics: Bool = !trimmed(house).isEmpty && flockNo != nil && sold > 0 && !trimmed(customer).isEmpty
         let weightOk: Bool = kg > 0 && kg <= Double(sold) * 8.0
-        return basics && weightOk && blocking == nil
+        return basics && weightOk && blocking == nil && ruleError == nil
     }
 
     private var summaryText: String {
@@ -108,6 +116,7 @@ struct SellRegistrationView: View {
         if blocking != nil { return AL.t("mx_sl_reason_withdrawal") }
         if let a = available, sold > a { return AL.t("mx_sl_reason_over") }
         if sold > 0 && kg > Double(sold) * 8.0 { return AL.t("mx_sl_reason_weight") }
+        if let rule = ruleError { return rule }
         return AL.t("mx_sl_reason_fill")
     }
 
@@ -182,7 +191,7 @@ struct SellRegistrationView: View {
     @ViewBuilder
     private var form: some View {
         HStack(alignment: .top, spacing: 12) {
-            StDateField(label: AL.t("date"), date: $date)
+            StDateField(label: AL.t("date"), date: $date, maxDate: Date())
             StLabeled(label: AL.t("select_house")) {
                 StPicker(placeholder: "-", value: house, options: houseNumbers) { picked in
                     house = picked
@@ -234,6 +243,12 @@ struct SellRegistrationView: View {
         }
         .padding(.top, 12)
         weightHint
+        if let rule = ruleError {
+            Text(rule)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundColor(Color(hex: 0xC62828))
+                .padding(.top, 6)
+        }
 
         cycleCard
             .padding(.top, 16)
@@ -441,6 +456,10 @@ struct SellRegistrationView: View {
             toastMessage = AL.t("sale_average_weight_too_high")
             return
         }
+        if let rule = ruleError {
+            toastMessage = rule
+            return
+        }
 
         busy = true
         defer { busy = false }
@@ -455,6 +474,10 @@ struct SellRegistrationView: View {
         }
         if sold > fresh.actualBirds(flock) {
             toastMessage = AL.t("sold_more_than_available")
+            return
+        }
+        if let rule = SellRules.check(bundle: fresh, flock: flock, saleDate: date, sold: sold, totalKg: kg) {
+            toastMessage = rule
             return
         }
         if fresh.blockingTreatment(house: houseNo, flockNo: flockNumber, saleDay: saleDay) != nil {

@@ -119,7 +119,7 @@ struct MainView: View {
         case .treatmentRecords:
             MedicineRecordsView(initialType: "treatment")
         case .medicineCalendar:
-            ComingSoonView(title: AL.t("cal_title"))
+            MedicineCalendarView()
         case .disinfection:
             DisinfectionRegistrationView()
         case .disinfectionRecords:

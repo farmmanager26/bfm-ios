@@ -33,12 +33,14 @@ func buildMenuSummary(_ store: FarmStore, now: Date = Date()) -> MenuSummary {
 
     // The last active flock of every house.
     var lastByHouse: [String: Flock] = [:]
-    for flock in store.activeFlocks {
+    // Flocks of houses that no longer exist (older data) are ignored.
+    let liveFlocks = store.activeFlocks.filter { houseExists($0.house, in: store.houses) }
+    for flock in liveFlocks {
         let key = flock.house.lowercased()
         if let current = lastByHouse[key], current.flockNo >= flock.flockNo { continue }
         lastByHouse[key] = flock
     }
-    summary.activeFlocks = store.activeFlocks.count
+    summary.activeFlocks = liveFlocks.count
 
     let ordered = lastByHouse.values.sorted { $0.house.localizedStandardCompare($1.house) == .orderedAscending }
     summary.morningAll = !ordered.isEmpty
@@ -366,20 +368,24 @@ struct MenuView: View {
                 .font(.system(size: 13, weight: .bold))
                 .foregroundColor(AT.text)
                 .lineLimit(2)
+                .minimumScaleFactor(0.62)
+                .allowsTightening(true)
                 .multilineTextAlignment(.leading)
                 .padding(.top, 10)
 
             Text(tile.subtitle)
                 .font(.system(size: 10))
                 .foregroundColor(tile.subtitleColor)
-                .lineLimit(2)
+                .lineLimit(3)
+                .minimumScaleFactor(0.8)
                 .multilineTextAlignment(.leading)
                 .padding(.top, 2)
 
             Spacer(minLength: 0)
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 120, maxHeight: 120, alignment: .topLeading)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 11)
+        .frame(maxWidth: .infinity, minHeight: 128, maxHeight: 128, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(AT.tileStroke, lineWidth: 1))
         .overlay(alignment: .topTrailing) {

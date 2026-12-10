@@ -164,6 +164,7 @@ struct StDateField: View {
     var label: String = ""
     @Binding var date: Date
     var pattern = "dd.MM.yy"
+    var maxDate: Date? = nil
 
     @State private var showSheet = false
 
@@ -175,16 +176,24 @@ struct StDateField: View {
         }
         .sheet(isPresented: $showSheet) {
             VStack {
-                DatePicker("", selection: Binding(
+                let pick = Binding<Date>(
                     get: { date },
                     set: { value in
                         date = value
                         showSheet = false
                     }
-                ), displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-                    .tint(MC.teal)
-                    .padding()
+                )
+                if let maxDate {
+                    DatePicker("", selection: pick, in: ...maxDate, displayedComponents: .date)
+                        .datePickerStyle(.graphical)
+                        .tint(MC.teal)
+                        .padding()
+                } else {
+                    DatePicker("", selection: pick, displayedComponents: .date)
+                        .datePickerStyle(.graphical)
+                        .tint(MC.teal)
+                        .padding()
+                }
                 Spacer(minLength: 0)
             }
             .presentationDetents([.medium])

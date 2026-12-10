@@ -84,6 +84,12 @@ final class DailyLogVM: ObservableObject {
     // MARK: - Start / data
 
     func start() async {
+        // Coming back from the storage screen (Add feed): keep what the user has typed, only refresh the data.
+        if loaded {
+            await refreshData()
+            refreshSilos()
+            return
+        }
         if store.flocks.isEmpty && store.houses.isEmpty { await store.load() }
         let list = houses
         if !list.isEmpty {
@@ -128,7 +134,7 @@ final class DailyLogVM: ObservableObject {
     var houses: [String] {
         var seen = Set<String>()
         var result: [String] = []
-        for f in store.flocks where isActive(f) {
+        for f in store.flocks where isActive(f) && houseExists(f.house, in: store.houses) {
             let key = f.house.trimmingCharacters(in: .whitespaces)
             if key.isEmpty || seen.contains(key.lowercased()) { continue }
             seen.insert(key.lowercased())
@@ -147,7 +153,7 @@ final class DailyLogVM: ObservableObject {
     var flock: Flock? {
         if house.isEmpty { return nil }
         return store.flocks
-            .filter { isActive($0) && sameHouse($0.house, house) }
+            .filter { isActive($0) && sameHouse($0.house, house) && houseExists($0.house, in: store.houses) }
             .max(by: { $0.flockNo < $1.flockNo })
     }
 
@@ -164,6 +170,13 @@ final class DailyLogVM: ObservableObject {
     var topDay: Int {
         guard let start = flockStart else { return 0 }
         return Days.between(start, date)
+    }
+
+    /// The chosen day is before the flock was placed in the house: only climate may be recorded
+    /// (there are no birds yet, so nothing can die, eat or be weighed).
+    var isBeforePlacement: Bool {
+        guard flock != nil, let start = flockStart else { return false }
+        return DLDay.start(date) < DLDay.start(start)
     }
 
     var growDay: Int { max(0, topDay) }
@@ -320,6 +333,7 @@ final class DailyLogVM: ObservableObject {
         formReady = false
         eveningExpanded = false
         errors = [:]
+        defer { if isBeforePlacement { climateShown = true } }
         if !house.isEmpty { defaults.set(house, forKey: "dl.last_house") }
         ensureSelectedVisible()
         refreshSilos()
@@ -341,6 +355,16 @@ final class DailyLogVM: ObservableObject {
         guard let log = entry(flockLogs, day: date, tod: timeOfDay) else {
             clearInputs()
             existing = nil
+            formReady = true
+            return
+        }
+        if isBeforePlacement {
+            clearInputs()
+            humidity = log.humidityPct != 0 ? DLNum.input(log.humidityPct) : ""
+            temp = log.houseTempC != 0 ? DLNum.input(log.houseTempC) : ""
+            co2 = log.co2Ppm != 0 ? DLNum.input(log.co2Ppm) : ""
+            climateShown = true
+            existing = log
             formReady = true
             return
         }
@@ -632,6 +656,22 @@ final class DailyLogVM: ObservableObject {
 
     // MARK: - Validation
 
+    /// Daily total (both periods) must not go above `DLLimits.dailyMax` x norm for the current number of birds.
+    private func dailyCap(_ metric: String) -> Double? {
+        guard birdsK > 0, let n = dayNorm(metric) else { return nil }
+        let ref = n.targetValue ?? n.warningMax
+        guard let ref, ref > 0 else { return nil }
+        return ref * birdsK * DLLimits.dailyMax
+    }
+
+    private func validateDaily(_ value: Double, other: Double, metric: String, unit: String, key: String) -> String? {
+        guard value > 0, let cap = dailyCap(metric) else { return nil }
+        if value + other > cap {
+            return PX.f(key, DLNum.fmt(value + other), DLNum.fmt(cap.rounded()), unit)
+        }
+        return nil
+    }
+
     private func validateWeight(_ value: Double?, dayMillis: Int) -> String? {
         guard let value, value > 0 else { return nil }
         let shown = DLNum.fmt(value)
@@ -642,9 +682,12 @@ final class DailyLogVM: ObservableObject {
         let hi = n?.warningMax
         var target = n?.targetValue
         if target == nil, let lo, let hi { target = (lo + hi) / 2 }
-        if let target, target > 0, value < target * 0.4 || value > target * 2.0 {
-            let normShown = normText(n, unit: AL.t("dl_unit_g")) ?? DLNum.fmt(target)
-            return AL.f("dl_err_weight_norm", shown, normShown)
+        if let target, target > 0 {
+            let allowedLo = target * DLLimits.weightMin
+            let allowedHi = target * DLLimits.weightMax
+            if value < allowedLo || value > allowedHi {
+                return PX.f("p16_dl_weight_limit", shown, "\(DLNum.fmt(allowedLo.rounded()))–\(DLNum.fmt(allowedHi.rounded()))", DLNum.fmt(target.rounded()))
+            }
         }
 
         let prev = flockLogs.filter { $0.weightG > 0 && $0.dateDayMillis < dayMillis }.max(by: { $0.dateDayMillis < $1.dateDayMillis })
@@ -734,29 +777,43 @@ final class DailyLogVM: ObservableObject {
         let tod = timeOfDay
         let dayMillis = DLDay.millis(date)
         let old = entry(flockLogs, day: date, tod: tod)
-        let treatment = saveTreatment(day: dayMillis)
+        let beforePlacement = isBeforePlacement
+        let treatment = beforePlacement ? nil : saveTreatment(day: dayMillis)
 
-        let weightV = DLNum.parseDouble(weight) ?? old?.weightG ?? 0
-        let waterV = DLNum.parseDouble(water) ?? old?.waterL ?? 0
-        let feedV = DLNum.parseDouble(feed) ?? old?.feedKg ?? 0
-        let deadV = DLNum.parseInt(dead) ?? old?.deadBirds ?? 0
-        let culledV = DLNum.parseInt(culled) ?? old?.culledBirds ?? 0
+        // Before the flock is placed only the climate is recorded.
+        let weightV = beforePlacement ? 0 : (DLNum.parseDouble(weight) ?? old?.weightG ?? 0)
+        let waterV = beforePlacement ? 0 : (DLNum.parseDouble(water) ?? old?.waterL ?? 0)
+        let feedV = beforePlacement ? 0 : (DLNum.parseDouble(feed) ?? old?.feedKg ?? 0)
+        let deadV = beforePlacement ? 0 : (DLNum.parseInt(dead) ?? old?.deadBirds ?? 0)
+        let culledV = beforePlacement ? 0 : (DLNum.parseInt(culled) ?? old?.culledBirds ?? 0)
         let oldLosses = old?.losses ?? 0
         let delta = oldLosses - (deadV + culledV)
         let humidityIn = DLNum.parseDouble(humidity)
         let tempIn = DLNum.parseDouble(temp)
         let co2In = DLNum.parseDouble(co2)
-        let usedV = DLNum.parseDouble(actualUsed) ?? old?.actualMedicineUsed ?? 0
-        let diagnosisV = diagnosis.trimmingCharacters(in: .whitespaces)
-        let reasonV = reason.trimmingCharacters(in: .whitespaces)
+        let usedV = beforePlacement ? 0 : (DLNum.parseDouble(actualUsed) ?? old?.actualMedicineUsed ?? 0)
+        let diagnosisV = beforePlacement ? "" : diagnosis.trimmingCharacters(in: .whitespaces)
+        let reasonV = beforePlacement ? "" : reason.trimmingCharacters(in: .whitespaces)
         let siloV = silo.trimmingCharacters(in: .whitespaces)
 
-        if !isCompact, let message = validateWeight(DLNum.parseDouble(weight), dayMillis: dayMillis) {
+        if !isCompact, !beforePlacement, let message = validateWeight(DLNum.parseDouble(weight), dayMillis: dayMillis) {
             fail(.weight, message, climate: false)
             return
         }
         if feedV > 0 && siloV.isEmpty {
             fail(.silo, AL.t("select_silo_number_for_feed_consumption"), climate: false)
+            return
+        }
+        if !isCompact || feedV > 0 {
+            let otherFeed = otherPeriodValue({ $0.feedKg }) ?? 0
+            if let m = validateDaily(DLNum.parseDouble(feed) ?? 0, other: otherFeed, metric: "feed", unit: AL.t("dl_unit_kg"), key: "p16_dl_feed_limit") {
+                fail(.feed, m, climate: false)
+                return
+            }
+        }
+        let otherWater = otherPeriodValue({ $0.waterL }) ?? 0
+        if let m = validateDaily(DLNum.parseDouble(water) ?? 0, other: otherWater, metric: "water", unit: AL.t("dl_unit_l"), key: "p16_dl_water_limit") {
+            fail(.water, m, climate: false)
             return
         }
         if deadV < 0 || culledV < 0 {
@@ -866,18 +923,20 @@ final class DailyLogVM: ObservableObject {
             } catch { allSynced = false }
         }
 
-        let usage = feedUsage.first { sameHouse($0.houseNumber, house) && $0.dateDayMillis == (old?.dateDayMillis ?? dayMillis) && $0.timeOfDay == tod }
-        let usageBody: [String: Any] = [
-            "clientUsageId": usage?.clientUsageId ?? now,
-            "houseNumber": house,
-            "dateDayMillis": old?.dateDayMillis ?? dayMillis,
-            "timeOfDay": tod,
-            "usedKg": feedV,
-            "clientUpdatedAtMillis": now
-        ]
-        do {
-            try await store.api.sendJSON("PUT", "/api/storage/feed-usage", usageBody)
-        } catch { allSynced = false }
+        if !beforePlacement {
+            let usage = feedUsage.first { sameHouse($0.houseNumber, house) && $0.dateDayMillis == (old?.dateDayMillis ?? dayMillis) && $0.timeOfDay == tod }
+            let usageBody: [String: Any] = [
+                "clientUsageId": usage?.clientUsageId ?? now,
+                "houseNumber": house,
+                "dateDayMillis": old?.dateDayMillis ?? dayMillis,
+                "timeOfDay": tod,
+                "usedKg": feedV,
+                "clientUpdatedAtMillis": now
+            ]
+            do {
+                try await store.api.sendJSON("PUT", "/api/storage/feed-usage", usageBody)
+            } catch { allSynced = false }
+        }
 
         if let (item, newQty) = pharmacyUpdate {
             do {
@@ -926,4 +985,12 @@ final class DailyLogVM: ObservableObject {
         }
         return lines
     }
+}
+
+
+/// Hard limits of the daily log (the Android app allows up to +100 % of the norm; here +50 %).
+enum DLLimits {
+    static let weightMin = 0.6
+    static let weightMax = 1.5
+    static let dailyMax = 1.5
 }
