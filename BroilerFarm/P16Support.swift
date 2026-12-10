@@ -5,6 +5,10 @@ enum PX {
     private static let table: [String: [String: String]] = [
         "en": [
             "p16_next": "Next",
+            "p16_verify_title": "Check your email",
+            "p16_verify_message": "We sent a verification email to %@.\n\n1. Open the email.\n2. Tap the verification link in it.\n3. Come back and sign in.\n\nCan't find it? Check the Spam / Junk folder. Without verification you will not be able to sign in.",
+            "p16_verify_open_mail": "Open Mail",
+            "p16_verify_first": "Please verify your email first: open the email we sent you and tap the link (check Spam too).",
             "p16_dl_before_placement": "The flock was not in the house on this date. Only the climate can be recorded.",
             "p16_dl_weight_limit": "Weight %1$@ g is outside the allowed range for this age (%2$@ g; norm %3$@ g). Check the number: grams, not kilograms.",
             "p16_dl_feed_limit": "Feed for the day (%1$@ %3$@) is too high. The most allowed for this flock is %2$@ %3$@ (150 % of the norm).",
@@ -27,6 +31,10 @@ enum PX {
         ],
         "uk": [
             "p16_next": "Далі",
+            "p16_verify_title": "Перевірте пошту",
+            "p16_verify_message": "Ми надіслали лист для підтвердження на %@.\n\n1. Відкрийте лист.\n2. Натисніть у ньому посилання для підтвердження.\n3. Поверніться в застосунок і увійдіть.\n\nНе знайшли лист? Перевірте папку «Спам». Без підтвердження пошти увійти не вийде.",
+            "p16_verify_open_mail": "Відкрити пошту",
+            "p16_verify_first": "Спочатку підтвердіть пошту: відкрийте лист від нас і натисніть посилання (перевірте також «Спам»).",
             "p16_dl_before_placement": "На цю дату стада ще не було в пташнику. Можна записати лише клімат.",
             "p16_dl_weight_limit": "Вага %1$@ г поза допустимим діапазоном для цього віку (%2$@ г; норма %3$@ г). Перевірте число: у грамах, не в кілограмах.",
             "p16_dl_feed_limit": "Корм за добу (%1$@ %3$@) завеликий. Максимум для цього стада: %2$@ %3$@ (150 % від норми).",
@@ -49,6 +57,10 @@ enum PX {
         ],
         "da": [
             "p16_next": "Næste",
+            "p16_verify_title": "Tjek din e-mail",
+            "p16_verify_message": "Vi har sendt en bekræftelsesmail til %@.\n\n1. Åbn mailen.\n2. Tryk på bekræftelseslinket i den.\n3. Kom tilbage og log ind.\n\nKan du ikke finde den? Tjek mappen Spam / Uønsket post. Uden bekræftelse kan du ikke logge ind.",
+            "p16_verify_open_mail": "Åbn Mail",
+            "p16_verify_first": "Bekræft først din e-mail: åbn mailen vi sendte, og tryk på linket (tjek også Spam).",
             "p16_dl_before_placement": "Holdet var ikke i stalden på denne dato. Kun klima kan registreres.",
             "p16_dl_weight_limit": "Vægten %1$@ g er uden for det tilladte interval for denne alder (%2$@ g; norm %3$@ g). Kontroller tallet: gram, ikke kilo.",
             "p16_dl_feed_limit": "Foder for dagen (%1$@ %3$@) er for højt. Maksimum for dette hold er %2$@ %3$@ (150 % af normen).",
@@ -71,6 +83,10 @@ enum PX {
         ],
         "pl": [
             "p16_next": "Dalej",
+            "p16_verify_title": "Sprawdź pocztę",
+            "p16_verify_message": "Wysłaliśmy e-mail weryfikacyjny na adres %@.\n\n1. Otwórz wiadomość.\n2. Kliknij w niej link weryfikacyjny.\n3. Wróć do aplikacji i zaloguj się.\n\nNie widzisz wiadomości? Sprawdź folder Spam. Bez weryfikacji nie można się zalogować.",
+            "p16_verify_open_mail": "Otwórz pocztę",
+            "p16_verify_first": "Najpierw zweryfikuj e-mail: otwórz wiadomość od nas i kliknij link (sprawdź też Spam).",
             "p16_dl_before_placement": "W tym dniu stada nie było jeszcze w kurniku. Można zapisać tylko klimat.",
             "p16_dl_weight_limit": "Waga %1$@ g jest poza dozwolonym zakresem dla tego wieku (%2$@ g; norma %3$@ g). Sprawdź liczbę: gramy, nie kilogramy.",
             "p16_dl_feed_limit": "Pasza na dobę (%1$@ %3$@) jest za duża. Maksimum dla tego stada to %2$@ %3$@ (150 % normy).",
@@ -93,6 +109,10 @@ enum PX {
         ],
         "es": [
             "p16_next": "Siguiente",
+            "p16_verify_title": "Revise su correo",
+            "p16_verify_message": "Hemos enviado un correo de verificación a %@.\n\n1. Abra el correo.\n2. Pulse el enlace de verificación.\n3. Vuelva a la aplicación e inicie sesión.\n\n¿No lo encuentra? Revise la carpeta de Spam / Correo no deseado. Sin verificación no podrá iniciar sesión.",
+            "p16_verify_open_mail": "Abrir Correo",
+            "p16_verify_first": "Primero verifique su correo: abra el mensaje que le enviamos y pulse el enlace (revise también Spam).",
             "p16_dl_before_placement": "En esta fecha la manada aún no estaba en la nave. Solo se puede registrar el clima.",
             "p16_dl_weight_limit": "El peso %1$@ g está fuera del rango permitido para esta edad (%2$@ g; norma %3$@ g). Compruebe el número: gramos, no kilogramos.",
             "p16_dl_feed_limit": "El pienso del día (%1$@ %3$@) es demasiado alto. El máximo para esta manada es %2$@ %3$@ (150 % de la norma).",

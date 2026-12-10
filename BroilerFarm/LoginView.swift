@@ -149,7 +149,7 @@ struct LoginView: View {
             // Android: reload() + isEmailVerified, otherwise sign out again.
             guard await auth.isEmailVerified() else {
                 auth.signOut()
-                toastMessage = AL.t("verify_email_first")
+                toastMessage = PX.t("p16_verify_first")
                 return
             }
 

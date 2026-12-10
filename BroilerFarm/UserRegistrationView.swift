@@ -16,6 +16,8 @@ struct UserRegistrationView: View {
     @State private var agree = false
     @State private var busy = false
     @State private var toastMessage: String?
+    @State private var showVerifyInfo = false
+    @State private var registeredEmail = ""
     @State private var resolvedJoinCode = ""
     @State private var lookupStatus = ""
     @State private var showTerms = false
@@ -174,6 +176,15 @@ struct UserRegistrationView: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .toast($toastMessage)
+        .alert(PX.t("p16_verify_title"), isPresented: $showVerifyInfo) {
+            Button(PX.t("p16_verify_open_mail")) {
+                if let url = URL(string: "message://") { UIApplication.shared.open(url) }
+                app.stage = .login
+            }
+            Button(AL.t("ok"), role: .cancel) { app.stage = .login }
+        } message: {
+            Text(PX.f("p16_verify_message", registeredEmail))
+        }
         .onChange(of: joinCode) { _, value in
             let upper = value.uppercased()
             if upper != value { joinCode = upper }
@@ -296,8 +307,9 @@ struct UserRegistrationView: View {
             try await auth.register(email: cleanEmail, password: password, displayName: cleanUsername)
             RegistrationProfileStore.save(email: cleanEmail, mode: mode, farmName: cleanFarm,
                                           joinCode: mode == .invited ? resolvedJoinCode : "")
-            app.notice = AL.t("verification_email_sent").trimmingCharacters(in: .whitespacesAndNewlines)
-            app.stage = .login
+            // Explain what to do next; the login screen opens when the person closes the message.
+            registeredEmail = cleanEmail
+            showVerifyInfo = true
         } catch AuthFailure.network(let message) {
             toastMessage = AL.f("registration_failed", message)
         } catch {
