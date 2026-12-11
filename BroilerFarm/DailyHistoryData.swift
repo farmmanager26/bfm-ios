@@ -1334,9 +1334,22 @@ enum HModelBuilder {
         var maxDay = 0
         if !logs.isEmpty && hasDelivery { maxDay = logs.map { input.dayOf($0.dateDayMillis) }.max() ?? 0 }
         let finalBirds = max(0, initial - totalLoss - totalSold)
-        let liveKg = Double(finalBirds) * flock.avgWeightGram / 1000
+        // Same definition as the Productivity screen, the website and Android:
+        // FCR = feed / (weight of the birds still alive + weight already sold).
+        // flock.avgWeightGram is the weight AT PLACEMENT, not the live weight.
+        let latestWeightKg = (logs.filter { $0.weightG > 0 }
+            .max(by: { $0.dateDayMillis < $1.dateDayMillis })?.weightG ?? 0) / 1000
+        var soldWeightKg = 0.0
+        if let last = logs.map({ $0.dateDayMillis }).max() {
+            let limit = HF.endOfDay(last)
+            soldWeightKg = sales.filter { $0.dateMillis <= limit }.reduce(0.0) { $0 + $1.totalWeightKg }
+        }
+        let producedKg = Double(finalBirds) * latestWeightKg + soldWeightKg
+        // FCR means nothing when feed was logged on only a few days.
+        let feedDays = Set(logs.filter { $0.feedKg > 0 }.map { $0.dateDayMillis }).count
+        let feedCovered = feedDays * 100 >= (maxDay + 1) * 70
         var fcr = AL.t("fcr_missing")
-        if totalFeed > 0 && liveKg > 0 { fcr = HF.f("fcr_value_label", totalFeed / liveKg) }
+        if totalFeed > 0 && producedKg > 0 && feedCovered { fcr = HF.f("fcr_value_label", totalFeed / producedKg) }
         return HSummary(
             title: HF.f("summary_day_range", maxDay),
             dead: HF.f("total_dead_value", totalLoss),
