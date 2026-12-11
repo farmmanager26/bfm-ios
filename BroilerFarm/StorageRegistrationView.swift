@@ -114,6 +114,38 @@ struct StorageRegistrationView: View {
 
     private var isDisinfectant: Bool { StCat.storedMedType(medType) == "disinfectant" }
 
+    /// A medicine that was registered in the storage before: take its latest unit, dose, veterinarian and withdrawal.
+    private func fillLastDose() {
+        let name = trimmed(medName).lowercased()
+        if name.isEmpty { return }
+        let code = StCat.storedMedType(medType)
+        let candidates = bundle.pharmacy.filter {
+            trimmed($0.medicineName).lowercased() == name
+                && (code.isEmpty || StCat.storedMedType($0.medicineType) == code)
+        }
+        guard let last = candidates.max(by: { a, b in
+            if a.dateDayMillis != b.dateDayMillis { return a.dateDayMillis < b.dateDayMillis }
+            return a.clientPharmacyId < b.clientPharmacyId
+        }) else { return }
+
+        if code.isEmpty {
+            let lastCode = StCat.storedMedType(last.medicineType)
+            if !lastCode.isEmpty { medType = StCat.displayMedType(lastCode) }
+        }
+        if !trimmed(last.unit).isEmpty { medUnit = last.unit }
+        if let v1 = last.doseValue1, v1 > 0 {
+            dose1 = MedCalc.trim(v1)
+            doseUnit1 = last.doseUnit1
+        }
+        if let v2 = last.doseValue2, v2 > 0 {
+            dose2 = MedCalc.trim(v2)
+            doseUnit2 = last.doseUnit2
+        }
+        if !trimmed(last.doseTarget).isEmpty { doseTarget = last.doseTarget }
+        if trimmed(vet).isEmpty { vet = last.veterinarianName }
+        if StCat.storedMedType(last.medicineType) != "disinfectant" { withdrawal = String(last.withdrawalDays) }
+    }
+
     private func isAreaUnit(_ s: String) -> Bool {
         let n = s.lowercased()
         return n == "m2" || n == "м2" || n == "m²" || n == "м²" || s == AL.t("unit_m2")
@@ -276,7 +308,7 @@ struct StorageRegistrationView: View {
             doseTarget = ""
         }, set: { _ in })
 
-        catalogRow(.medNames, label: AL.t("medicine_name"), value: medName, set: { medName = $0 })
+        catalogRow(.medNames, label: AL.t("medicine_name"), value: medName, set: { medName = $0; fillLastDose() })
             .padding(.top, 10)
 
         HStack(alignment: .top, spacing: 12) {

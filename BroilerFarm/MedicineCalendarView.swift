@@ -210,6 +210,7 @@ final class CalendarVM: ObservableObject {
     @Published var toast: String?
     @Published var busy = false
     @Published var pharmacy: [StPharm] = []
+    @Published var bundle = MedBundle()
 
     init(store: FarmStore) {
         self.store = store
@@ -229,6 +230,7 @@ final class CalendarVM: ObservableObject {
     func loadForm() async {
         if store.flocks.isEmpty && store.houses.isEmpty { await store.load() }
         if let snap: StSnapshot = try? await store.api.get("/api/storage") { pharmacy = snap.pharmacy }
+        bundle = await MedBundle.load(store.api)
     }
 
     private func errorText(_ error: Error) -> String {
@@ -658,19 +660,29 @@ struct CalFormSheet: View {
 
     private static let beforeValues = [0, 1, 2, 3, 7]
 
-    init(vm: CalendarVM, existing: CalEvent?, copy: Bool) {
+    /// Prefill for a new plan started from the vaccination / treatment screen.
+    struct Prefill {
+        var kind: String = "VACCINATION"
+        var house: String = ""
+        var flockNo: Int?
+        var disease: String = ""
+        var method: String = ""
+        var date: Date?
+    }
+
+    init(vm: CalendarVM, existing: CalEvent?, copy: Bool, prefill: Prefill? = nil) {
         self.vm = vm
         self.existing = existing
         self.copy = copy
         let source = existing
-        _kind = State(initialValue: source?.kind ?? "TREATMENT")
-        let planned = source.map { CalFmt.date(CalFmt.dayStart($0.plannedDateMillis)) } ?? DLDay.start(Date())
+        _kind = State(initialValue: source?.kind ?? prefill?.kind ?? "TREATMENT")
+        let planned = source.map { CalFmt.date(CalFmt.dayStart($0.plannedDateMillis)) } ?? DLDay.start(prefill?.date ?? Date())
         _date = State(initialValue: planned)
-        _house = State(initialValue: source?.houseNumber ?? "")
-        _flockNo = State(initialValue: source?.flockNo)
-        _disease = State(initialValue: source?.disease ?? "")
+        _house = State(initialValue: source?.houseNumber ?? prefill?.house ?? "")
+        _flockNo = State(initialValue: source?.flockNo ?? prefill?.flockNo)
+        _disease = State(initialValue: source?.disease ?? prefill?.disease ?? "")
         _product = State(initialValue: source?.productName ?? "")
-        _method = State(initialValue: source?.method ?? "")
+        _method = State(initialValue: source?.method ?? prefill?.method ?? "")
         _amount = State(initialValue: source.map { CalFmt.amount($0.plannedAmount) } ?? "")
         _unit = State(initialValue: source?.unit ?? "")
         _duration = State(initialValue: String(source?.treatmentDays ?? 1))
@@ -798,13 +810,27 @@ struct CalFormSheet: View {
                     .padding(.top, 10)
 
                     StLabeled(label: AL.t("cal_f_product")) {
-                        comboField(text: $product, options: stockOptions.map { $0.medicineName })
+                        StPicker(placeholder: PY.t("p18_choose_product"), value: product,
+                                 options: stockOptions.map { $0.medicineName }) { picked in
+                            product = picked
+                        }
                     }
                     .padding(.top, 10)
-                    if !trimmed(product).isEmpty && stockMatch == nil {
+                    if stockOptions.isEmpty {
+                        Text(PY.t(isVaccination ? "p18_no_stock_vaccine" : "p18_no_stock_medicine"))
+                            .font(.system(size: 12))
+                            .foregroundColor(CalC.red)
+                            .padding(.top, 4)
+                    } else if !trimmed(product).isEmpty && stockMatch == nil {
                         Text(AL.t("cal_not_in_stock"))
                             .font(.system(size: 12))
                             .foregroundColor(CalC.red)
+                            .padding(.top, 4)
+                    }
+                    if let match = stockMatch {
+                        Text(PY.f("p18_dose_from_stock", MedCalc.dosageUi(match)))
+                            .font(.system(size: 12))
+                            .foregroundColor(CalC.tealDark)
                             .padding(.top, 4)
                     }
 
@@ -913,7 +939,9 @@ struct CalFormSheet: View {
             }
         }
         .onChange(of: product) { _, _ in applyStock() }
-        .onChange(of: kind) { _, _ in applyStock() }
+        .onChange(of: kind) { _, _ in keepProductValid(); applyStock() }
+        .onChange(of: house) { _, _ in keepProductValid() }
+        .onChange(of: date) { _, _ in if let m = stockMatch { applyAmount(m) } }
     }
 
     // MARK: pieces
@@ -965,6 +993,21 @@ struct CalFormSheet: View {
         guard let match = stockMatch else { return }
         if let u = unitOptions.first(where: { $0.caseInsensitiveCompare(match.unit) == .orderedSame }) { unit = u }
         if !isVaccination && editing == nil { withdrawal = String(match.withdrawalDays) }
+        applyAmount(match)
+    }
+
+    /// Amount from the dose registered in the storage (birds / water / feed / body weight of the flock on the plan date).
+    private func applyAmount(_ item: StPharm) {
+        guard let dose = MedCalc.structured(item),
+              let inputs = vm.bundle.doseInputs(house: trimmed(house), dayMillis: DLDay.millis(date)),
+              let result = MedCalc.autoUsed(dose, inputs: inputs) else { return }
+        let converted = MedCalc.convert(result.value, from: result.unit, to: item.unit)
+        if converted.isFinite && converted > 0 { amount = CalFmt.amount(converted) }
+    }
+
+    /// The medicine must belong to the chosen house and kind; otherwise the choice is cleared.
+    private func keepProductValid() {
+        if !trimmed(product).isEmpty && stockMatch == nil { product = "" }
     }
 
     // MARK: save
@@ -980,6 +1023,10 @@ struct CalFormSheet: View {
 
         if trimmed(house).isEmpty || flockNo == nil || d.isEmpty || p.isEmpty || (isVaccination && m.isEmpty) {
             errorText = AL.t("cal_required")
+            return
+        }
+        if stockMatch == nil && editing == nil {
+            errorText = PY.t("p18_pick_from_list")
             return
         }
         guard let amountValue, amountValue > 0 else {

@@ -78,6 +78,11 @@ struct MedicineRegistrationView: View {
     @State private var started = false
     @State private var calendarEventId = 0
 
+    // planning a vaccination / treatment for a later day (same data as the Calendar and the website)
+    @State private var planVM: CalendarVM?
+    @State private var planPrefill = CalFormSheet.Prefill()
+    @State private var showPlan = false
+
     // catalog dialogs (Android: showAddItemDialog / long-press edit & delete)
     @State private var dialogKind: MedCat.Kind = .disease
     @State private var showAdd = false
@@ -199,6 +204,16 @@ struct MedicineRegistrationView: View {
         .toolbar(.hidden, for: .navigationBar)
         .toast($toastMessage)
         .keyboardOKToolbar()
+        .sheet(isPresented: $showPlan, onDismiss: {
+            if let t = planVM?.toast, t == AL.t("cal_saved") {
+                toastMessage = t
+                planVM?.toast = nil
+            }
+        }) {
+            if let vm = planVM {
+                CalFormSheet(vm: vm, existing: nil, copy: false, prefill: planPrefill)
+            }
+        }
         .task { await start() }
         .onChange(of: vDate) { _, _ in autoFillVaccination() }
         .onChange(of: tDate) { _, _ in autoFillTreatment() }
@@ -460,6 +475,19 @@ struct MedicineRegistrationView: View {
 
     private var bottomBar: some View {
         VStack(spacing: 0) {
+            Button { openPlan() } label: {
+                HStack(spacing: 8) {
+                    AIcon(name: "ic_calendar", size: 18)
+                    Text(PY.t(isVaccination ? "p18_plan_vaccination" : "p18_plan_treatment"))
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(MC.save)
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 46)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(MC.teal, lineWidth: 1.5))
+            }
+            .padding(.bottom, 4)
             NavigationLink(value: isVaccination ? Route.vaccinationRecords : Route.treatmentRecords) {
                 Text(AL.t("mx_view_records"))
                     .font(.system(size: 14, weight: .bold))
@@ -476,6 +504,22 @@ struct MedicineRegistrationView: View {
         .padding(.top, 4)
         .padding(.bottom, 6)
         .background(AT.screenBg)
+    }
+
+    // MARK: plan for a later day
+
+    private func openPlan() {
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: DLDay.start(Date())) ?? Date()
+        let chosen = isVaccination ? vDate : tDate
+        var pre = CalFormSheet.Prefill()
+        pre.kind = isVaccination ? "VACCINATION" : "TREATMENT"
+        pre.house = trimmed(isVaccination ? vHouse : tHouse)
+        pre.disease = trimmed(isVaccination ? vDisease : tDisease)
+        pre.method = isVaccination ? trimmed(vMethod) : ""
+        pre.date = chosen > tomorrow ? chosen : tomorrow
+        planPrefill = pre
+        if planVM == nil { planVM = CalendarVM(store: store) }
+        showPlan = true
     }
 
     // MARK: loading

@@ -1039,7 +1039,7 @@ struct ProductivityView: View {
     private func chartData(_ s: ProdScreen) -> (lines: [ProdLine], domain: ClosedRange<Double>)? {
         let all = metrics.flatMap { s.series[$0] ?? [] }
         guard let lastDay = all.map({ $0.day }).max() else { return nil }
-        let fromDay = period > 0 ? lastDay - period + 1 : 0
+        let fromDay = period > 0 ? max(0, lastDay - period + 1) : 0   // no negative days before placement
         let colors: [UInt32] = [0x00A79D, 0xE67E22]
         var lines: [ProdLine] = []
 
@@ -1085,8 +1085,8 @@ struct ProductivityView: View {
             }
         }
         if lines.isEmpty { return nil }
-        let lo = Double(fromDay)
-        var hi = Double(lastDay)
+        let lo = Double(max(0, fromDay))
+        var hi = Double(max(lastDay, 0))
         if hi <= lo { hi = lo + 1 }
         return (lines, lo...hi)
     }
