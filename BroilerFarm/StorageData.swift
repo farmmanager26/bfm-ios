@@ -218,6 +218,72 @@ struct StSnapshot: Decodable {
     }
 }
 
+// MARK: - Silo contents as the server calculates them (GET /api/storage/silo-balance)
+//
+// One calculation for the Android app, this app and the website. Fields the server sends
+// are all optional here: an older server or an odd answer simply means "use the local numbers".
+
+struct StSiloServer: Decodable {
+    let siloNo: String
+    let contentKg: Double
+    let overdrawnKg: Double
+    let daysLeft: Int?
+
+    enum CodingKeys: String, CodingKey { case siloNo, contentKg, overdrawnKg, daysLeft }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        siloNo = (try? c.decodeIfPresent(String.self, forKey: .siloNo)) ?? ""
+        contentKg = (try? c.decodeIfPresent(Double.self, forKey: .contentKg)) ?? 0
+        overdrawnKg = (try? c.decodeIfPresent(Double.self, forKey: .overdrawnKg)) ?? 0
+        daysLeft = (try? c.decodeIfPresent(Int.self, forKey: .daysLeft)) ?? nil
+    }
+}
+
+struct StSiloServerHouse: Decodable {
+    let houseNumber: String
+    let silos: [StSiloServer]
+
+    enum CodingKeys: String, CodingKey { case houseNumber, silos }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        houseNumber = (try? c.decodeIfPresent(String.self, forKey: .houseNumber)) ?? ""
+        silos = (try? c.decodeIfPresent([StSiloServer].self, forKey: .silos)) ?? []
+    }
+}
+
+struct StSiloBalanceSnapshot: Decodable {
+    let houses: [StSiloServerHouse]
+
+    enum CodingKeys: String, CodingKey { case houses }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        houses = (try? c.decodeIfPresent([StSiloServerHouse].self, forKey: .houses)) ?? []
+    }
+
+    /// "house|silo number" -> what the server says.
+    var byKey: [String: StSiloServer] {
+        var map: [String: StSiloServer] = [:]
+        for house in houses {
+            for silo in house.silos {
+                map[StSiloServer.key(house: house.houseNumber, silo: silo.siloNo)] = silo
+            }
+        }
+        return map
+    }
+}
+
+extension StSiloServer {
+    /// Same silo however it is written: "1", "Silo 1" -> "1".
+    static func key(house: String, silo: String) -> String {
+        let s = silo.trimmingCharacters(in: .whitespaces).lowercased()
+        let digits = s.split(whereSeparator: { !$0.isNumber }).first.map(String.init)
+        return house.trimmingCharacters(in: .whitespaces).lowercased() + "|" + (digits ?? s)
+    }
+}
+
 // MARK: - Everything the storage screens read
 
 struct StorageBundle {
@@ -227,6 +293,8 @@ struct StorageBundle {
     var catalogs: [StCatalogItem] = []
     var sales: [StSale] = []
     var usedMedicineNames: Set<String> = []
+    /// Silo contents from the server; empty when it could not be reached (local numbers are used).
+    var siloServer: [String: StSiloServer] = [:]
     var loaded = false
 
     /// Android: sumInSiloTo(userId, house, silo, toDay)
@@ -252,6 +320,7 @@ struct StorageBundle {
         async let sells: [StSale]? = fetch(api, "/api/sells")
         async let treatments: [StNamed]? = fetch(api, "/api/medicine/treatments")
         async let vaccinations: [StNamed]? = fetch(api, "/api/medicine/vaccinations")
+        async let siloBalance: StSiloBalanceSnapshot? = fetch(api, "/api/storage/silo-balance?toDayMillis=\(DLDay.millis(Date()))")
 
         var bundle = StorageBundle()
         if let s = await storage {
@@ -266,6 +335,7 @@ struct StorageBundle {
         for n in (await vaccinations) ?? [] { used.insert(n.name.lowercased()) }
         for l in bundle.logs where !l.medicineName.isEmpty { used.insert(l.medicineName.lowercased()) }
         bundle.usedMedicineNames = used
+        bundle.siloServer = (await siloBalance)?.byKey ?? [:]
         bundle.loaded = true
         return bundle
     }

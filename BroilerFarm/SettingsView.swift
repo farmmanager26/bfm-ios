@@ -273,7 +273,7 @@ struct SettingsView: View {
 
     private var subscriptionCard: some View {
         let trial = ws?.isTrialActive ?? true
-        return Button { showPremium = true } label: {
+        return Button { if IAP.purchasesEnabled { showPremium = true } } label: {
             HStack(spacing: 0) {
                 SIconBox(symbol: "gearshape.fill")
                 VStack(alignment: .leading, spacing: 2) {
@@ -286,10 +286,12 @@ struct SettingsView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, 12)
-                Text("\u{203A}")
-                    .font(.system(size: 20))
-                    .foregroundColor(SC.chevron)
-                    .padding(.leading, 8)
+                if IAP.purchasesEnabled {
+                    Text("\u{203A}")
+                        .font(.system(size: 20))
+                        .foregroundColor(SC.chevron)
+                        .padding(.leading, 8)
+                }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -305,6 +307,8 @@ struct SettingsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // Without in-app purchases the row only shows the plan (nothing to tap).
+        .allowsHitTesting(IAP.purchasesEnabled)
     }
 
     // MARK: groups

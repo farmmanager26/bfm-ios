@@ -1,6 +1,16 @@
 import Foundation
 import StoreKit
 
+/// Switch for buying Premium inside the iPhone app.
+///
+/// OFF until the Apple agreements are signed and the four subscriptions exist in App Store
+/// Connect: the subscription screen would otherwise show "not available" to App Review.
+/// Premium bought elsewhere (Google Play, website) still shows as the plan of the farm.
+/// To turn the purchase screen on, set this to true.
+enum IAP {
+    static let purchasesEnabled = false
+}
+
 // MARK: - Texts of the subscription screen (en / uk / da / pl / es)
 
 enum SK {
@@ -198,7 +208,7 @@ final class SubscriptionStore: ObservableObject {
     /// Renewals, purchases made outside the app (offer codes, Family) and purchases that
     /// could not be confirmed earlier arrive here. Started once, as early as possible.
     func startListening(store: FarmStore) {
-        guard listener == nil else { return }
+        guard IAP.purchasesEnabled, listener == nil else { return }
         listener = Task {
             for await update in Transaction.updates {
                 _ = await handle(update, store: store, quiet: true)

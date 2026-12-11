@@ -17,6 +17,8 @@ struct StSiloUi: Identifiable {
     let feedType: String?
     let lastDelivery: Int?
     let daysLeft: Int?
+    /// Feed written off in the Daily Log that was never delivered (kg).
+    var overdrawn: Double = 0
 
     var id: String { no }
     var isEmpty: Bool { remaining < 0.05 }
@@ -136,7 +138,8 @@ enum StFeedCalc {
                     let capacity = caps[siloNo] ?? 0
                     let income = bundle.delivered(house: houseNo, silo: siloNo, to: today)
                     let consumed = bundle.consumed(house: houseNo, silo: siloNo, to: today)
-                    let remaining = max(0, income - consumed)
+                    var remaining = max(0, income - consumed)
+                    var overdrawn = max(0, consumed - income)
                     let latestDelivery = bundle.feed
                         .filter { sameHouse($0.houseNumber, houseNo) && $0.siloNo == siloNo }
                         .max { a, b in
@@ -159,9 +162,16 @@ enum StFeedCalc {
                         }
                     }
 
+                    // The server's number wins when it answered (one formula for every app).
+                    if let server = bundle.siloServer[StSiloServer.key(house: houseNo, silo: siloNo)] {
+                        remaining = server.contentKg
+                        overdrawn = server.overdrawnKg
+                        if active != nil { daysLeft = server.daysLeft }
+                    }
+
                     let type = latestDelivery.map { displayFeedType($0.feedType) }.flatMap { $0.isEmpty ? nil : $0 }
                     return StSiloUi(no: siloNo, capacity: capacity, remaining: remaining, feedType: type,
-                                    lastDelivery: latestDelivery?.dateDayMillis, daysLeft: daysLeft)
+                                    lastDelivery: latestDelivery?.dateDayMillis, daysLeft: daysLeft, overdrawn: overdrawn)
                 }
             return StHouseStock(houseId: h.clientHouseId, houseNo: houseNo, flockNo: active?.flockNo,
                                 cycleDay: cycleDay, silos: silos)
@@ -762,7 +772,15 @@ struct StorageFeedOverviewView: View {
                     .font(.system(size: 12))
                     .foregroundColor(Color(hex: 0x4B5563))
                 Spacer(minLength: 8)
-                if s.isEmpty {
+                if s.isEmpty && s.overdrawn >= 0.05 {
+                    // More feed was written off than was ever delivered: say so, do not hide it.
+                    Text(AL.f("feed_ov_overdrawn", StFmt.qty(s.overdrawn)))
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(Color(hex: 0xDC2626))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(Color(hex: 0xDC2626).opacity(0.15)))
+                } else if s.isEmpty {
                     Text(s.lastDelivery.map { AL.f("feed_ov_last_delivery", StFmt.day($0)) } ?? AL.t("feed_ov_never"))
                         .font(.system(size: 11))
                         .foregroundColor(Color(hex: 0x6B7280))

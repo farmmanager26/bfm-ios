@@ -1441,6 +1441,7 @@ enum AL {
             "delete_account_subscription_message": "You have an active %1$@ subscription (paid until %2$@). Deleting your account does NOT cancel it in the store where it was bought, so you will keep being charged. Cancel the subscription in that store first.",
             "delete_account_open_store": "Open subscription settings",
             "delete_account_anyway": "Delete account anyway",
+            "feed_ov_overdrawn": "Used %1$@ kg more than delivered",
         ],
         "uk": [
             "account_type_company": "Ферма / компанія",
@@ -2866,6 +2867,7 @@ enum AL {
             "delete_account_subscription_message": "У вас активна підписка %1$@ (оплачена до %2$@). Видалення акаунта НЕ скасовує її в магазині, де вона була придбана, тому гроші продовжать списуватися. Спочатку скасуйте підписку в цьому магазині.",
             "delete_account_open_store": "Відкрити налаштування підписок",
             "delete_account_anyway": "Все одно видалити акаунт",
+            "feed_ov_overdrawn": "Списано на %1$@ кг більше, ніж привезено",
         ],
         "da": [
             "account_type_company": "Farm / virksomhed",
@@ -4291,6 +4293,7 @@ enum AL {
             "delete_account_subscription_message": "Du har et aktivt %1$@-abonnement (betalt til %2$@). Hvis du sletter kontoen, annulleres det IKKE i den butik, hvor det blev købt, så du bliver ved med at blive trukket. Annuller først abonnementet i den butik.",
             "delete_account_open_store": "Åbn abonnementsindstillinger",
             "delete_account_anyway": "Slet kontoen alligevel",
+            "feed_ov_overdrawn": "Brugt %1$@ kg mere end leveret",
         ],
         "pl": [
             "account_type_company": "Ferma / firma",
@@ -5716,6 +5719,7 @@ enum AL {
             "delete_account_subscription_message": "Masz aktywną subskrypcję %1$@ (opłaconą do %2$@). Usunięcie konta NIE anuluje jej w sklepie, w którym została kupiona, więc opłaty będą nadal pobierane. Najpierw anuluj subskrypcję w tym sklepie.",
             "delete_account_open_store": "Otwórz ustawienia subskrypcji",
             "delete_account_anyway": "Usuń konto mimo to",
+            "feed_ov_overdrawn": "Zużyto o %1$@ kg więcej niż dostarczono",
         ],
         "es": [
             "account_type_company": "Granja / empresa",
@@ -7141,6 +7145,7 @@ enum AL {
             "delete_account_subscription_message": "Tienes una suscripción %1$@ activa (pagada hasta %2$@). Eliminar la cuenta NO la cancela en la tienda donde se compró, así que se seguirá cobrando. Cancela primero la suscripción en esa tienda.",
             "delete_account_open_store": "Abrir ajustes de suscripciones",
             "delete_account_anyway": "Eliminar la cuenta de todos modos",
+            "feed_ov_overdrawn": "Se usaron %1$@ kg más de lo entregado",
         ],
     ]
 
