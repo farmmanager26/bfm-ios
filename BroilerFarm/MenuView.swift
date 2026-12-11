@@ -157,6 +157,8 @@ struct MenuView: View {
         }
         .background(AT.screenBg.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        // Renewals and unconfirmed purchases are delivered by StoreKit from now on.
+        .task { SubscriptionStore.shared.startListening(store: store) }
     }
 
     // MARK: header

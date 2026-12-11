@@ -248,8 +248,54 @@ enum SettingsApi {
     }
 
     /// Android: ServerBackupRepository.deleteAccountData -> DELETE api/v1/account
-    static func deleteAccountData(_ api: ApiClient) async throws {
-        try await api.send("DELETE", "/api/v1/account", includeWorkspace: false)
+    /// `confirmActiveSubscription`: the person was told that a store subscription is still running.
+    static func deleteAccountData(_ api: ApiClient, confirmActiveSubscription: Bool = false) async throws {
+        let path = confirmActiveSubscription
+            ? "/api/v1/account?confirmActiveSubscription=true"
+            : "/api/v1/account"
+        try await api.send("DELETE", path, includeWorkspace: false)
+    }
+
+    /// A paid store subscription that is still being billed on a farm this person owns.
+    struct ActiveSubscription {
+        let plan: String
+        let provider: String
+        let validUntil: String
+    }
+
+    /// Android: ServerBackupRepository.accountDeletionCheck -> GET api/v1/account/deletion-check.
+    /// Nil when there is none, or when the check could not be made (the server then refuses on its own).
+    static func activeSubscription(_ api: ApiClient) async -> ActiveSubscription? {
+        guard let data = try? await api.send("GET", "/api/v1/account/deletion-check", includeWorkspace: false),
+              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              (object["activeSubscription"] as? Bool) == true
+        else { return nil }
+        return ActiveSubscription(
+            plan: object["plan"] as? String ?? "",
+            provider: object["billingProvider"] as? String ?? "",
+            validUntil: object["validUntil"] as? String ?? ""
+        )
+    }
+
+    /// "2026-12-31T10:00:00Z" (with or without fractions) -> a medium date in the app language.
+    static func subscriptionDateText(_ iso: String) -> String {
+        let plain = ISO8601DateFormatter()
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard let date = fractional.date(from: iso) ?? plain.date(from: iso) else { return "\u{2014}" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: AL.code)
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        return formatter.string(from: date)
+    }
+
+    static func subscriptionPlanName(_ plan: String) -> String {
+        switch plan {
+        case "FARM_PREMIUM": return "Farm Premium"
+        case "PERSONAL_PREMIUM": return "Personal Premium"
+        default: return plan.isEmpty ? "Premium" : plan
+        }
     }
 
     /// Android: `Server HTTP <code>` for server errors, otherwise the message.

@@ -36,6 +36,8 @@ struct SettingsView: View {
     @State private var deleteFarmToo = false
     @State private var deleteFarmName = ""
     @State private var deleting = false
+    @State private var activeSubscription: SettingsApi.ActiveSubscription?
+    @State private var deleteConfirmedSubscription = false
 
     // location
     @StateObject private var fetcher = LocationFetcher()
@@ -44,6 +46,7 @@ struct SettingsView: View {
     private enum SDlg: String {
         case support, editName, editFarm, editAddress, addressOptions, language
         case password, deleteConfirm, ownerOptions, transfer, deleteFarm, deletePassword
+        case activeSubscription
     }
 
     private var uid: String { auth.session?.uid ?? "" }
@@ -128,10 +131,8 @@ struct SettingsView: View {
                 onClose: { showPin = false }
             )
         }
-        .alert(AL.t("premium_title"), isPresented: $showPremium) {
-            Button(AL.t("ok"), role: .cancel) {}
-        } message: {
-            Text(AL.t("premium_feature_message"))
+        .sheet(isPresented: $showPremium, onDismiss: { Task { await loadRemote() } }) {
+            SubscriptionView()
         }
         .onAppear { loadLocal() }
         .task { await loadRemote() }
@@ -196,6 +197,20 @@ struct SettingsView: View {
     }
 
     private func deleteTapped() {
+        deleteConfirmedSubscription = false
+        // Deleting the account does NOT cancel a store subscription: warn first.
+        // If the check cannot be made, continue - the server refuses on its own.
+        Task { @MainActor in
+            if let info = await SettingsApi.activeSubscription(store.api) {
+                activeSubscription = info
+                dialog = .activeSubscription
+            } else {
+                continueDeleteDialog()
+            }
+        }
+    }
+
+    private func continueDeleteDialog() {
         // Android: showDeleteAccountDialog - an organization owner gets the owner options.
         if let ws, ws.isOrganization, ws.isOwner {
             dialog = .ownerOptions
@@ -699,6 +714,24 @@ struct SettingsView: View {
                         },
                         onNegative: { dialog = nil }, body: { EmptyView() })
 
+        case .activeSubscription:
+            SDialogCard(badge: "\u{26A0}", danger: true,
+                        title: AL.t("delete_account_subscription_title"),
+                        message: AL.f("delete_account_subscription_message",
+                                      SettingsApi.subscriptionPlanName(activeSubscription?.plan ?? ""),
+                                      SettingsApi.subscriptionDateText(activeSubscription?.validUntil ?? "")),
+                        positive: AL.t("delete_account_anyway"), negative: AL.t("cancel"),
+                        onPositive: {
+                            deleteConfirmedSubscription = true
+                            continueDeleteDialog()
+                        },
+                        onNegative: { dialog = nil }, body: {
+                if activeSubscription?.provider == "APP_STORE",
+                   let url = URL(string: "https://apps.apple.com/account/subscriptions") {
+                    SOptionRow(icon: "\u{25B6}", label: AL.t("delete_account_open_store")) { openURL(url) }
+                }
+            })
+
         case .ownerOptions:
             SDialogCard(title: AL.t("owner_delete_title"), message: AL.t("owner_delete_message"),
                         negative: AL.t("cancel"), onNegative: { dialog = nil }, body: {
@@ -951,7 +984,7 @@ struct SettingsView: View {
                 guard let ws else { throw AuthFailure.network("No active workspace") }
                 try await SettingsApi.deleteWorkspace(store.api, workspaceId: ws.id, confirmName: confirmName)
             }
-            try await SettingsApi.deleteAccountData(store.api)
+            try await SettingsApi.deleteAccountData(store.api, confirmActiveSubscription: deleteConfirmedSubscription)
             try await auth.deleteFirebaseUser()
 
             // Android: clearApplicationUserData() - everything of this user is removed.
