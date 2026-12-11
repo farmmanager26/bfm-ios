@@ -239,9 +239,7 @@ struct DisinfectionRecordsView: View {
                         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(hex: 0xE3F6F3)))
                 }
                 Spacer()
-                Button { editRecord = r } label: {
-                    AIcon(name: "ic_edit", size: 22, tint: MC.save).frame(width: 44, height: 44)
-                }
+                RowActionButton(kind: .edit) { editRecord = r }
             }
             Text(r.productName)
                 .font(.system(size: 18, weight: .bold))

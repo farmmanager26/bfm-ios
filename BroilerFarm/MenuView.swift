@@ -108,6 +108,8 @@ private func parseServerDate(_ raw: String) -> Date? {
 struct MenuView: View {
     @EnvironmentObject private var auth: AuthService
     @EnvironmentObject private var store: FarmStore
+    @StateObject private var layout = MenuLayoutStore()
+    @State private var showMenuEditor = false
 
     private struct Tile: Identifiable {
         let route: Route
@@ -129,18 +131,29 @@ struct MenuView: View {
                 VStack(spacing: 0) {
                     todayCard(summary)
 
-                    sectionTitle(AL.t("daily_operations"))
-                    tileRow(dailyTiles(summary))
+                    if layout.isDefault {
+                        sectionTitle(AL.t("daily_operations"))
+                        tileRow(dailyTiles(summary))
 
-                    sectionTitle(AL.t("flock_and_production"))
-                    tileRow(productionTiles(summary))
+                        sectionTitle(AL.t("flock_and_production"))
+                        tileRow(productionTiles(summary))
 
-                    sectionTitle(AL.t("managment"))
-                    tileRow(managementTiles(summary))
+                        sectionTitle(AL.t("managment"))
+                        tileRow(managementTiles(summary))
+                    } else {
+                        customTiles(summary)
+                    }
+
+                    customizeButton
                 }
                 .padding(.bottom, 24)
             }
             .refreshable { await store.load() }
+        }
+        .sheet(isPresented: $showMenuEditor) {
+            MenuEditorSheet(layout: layout, tiles: allTiles(summary).map {
+                MenuTileInfo(key: String(describing: $0.route), title: $0.title, icon: $0.icon)
+            })
         }
         .background(AT.screenBg.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
@@ -272,7 +285,7 @@ struct MenuView: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(ordered) { row in
-                                NavigationLink(value: Route.dailyLog) {
+                                NavigationLink(value: Route.dailyLogHouse(row.house)) {
                                     houseCard(row, state: entryState(row, eveningDue: eveningDue))
                                 }
                                 .buttonStyle(.plain)
@@ -358,7 +371,69 @@ struct MenuView: View {
         .padding(.top, 10)
     }
 
-    private func tileView(_ tile: Tile) -> some View {
+    private func allTiles(_ s: MenuSummary) -> [Tile] {
+        dailyTiles(s) + productionTiles(s) + managementTiles(s)
+    }
+
+    /// The user's own order: only the tiles that are switched on, laid out in rows whose size follows their number.
+    @ViewBuilder
+    private func customTiles(_ s: MenuSummary) -> some View {
+        let all = allTiles(s)
+        let visible: [Tile] = layout.order.compactMap { key in
+            guard layout.isVisible(key) else { return nil }
+            return all.first { String(describing: $0.route) == key }
+        }
+        if visible.isEmpty {
+            Text(PZ.t("p19_menu_all_hidden"))
+                .font(.system(size: 13))
+                .foregroundColor(AT.hint)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 24)
+                .padding(.top, 28)
+        } else {
+            // 1-2 tiles: one wide column; 3-4: two columns; more: three columns. The last row stretches.
+            let columns = visible.count <= 2 ? 1 : (visible.count <= 4 ? 2 : 3)
+            let height: CGFloat = columns == 1 ? 112 : (columns == 2 ? 140 : 128)
+            let rows = stride(from: 0, to: visible.count, by: columns).map {
+                Array(visible[$0..<min($0 + columns, visible.count)])
+            }
+            VStack(spacing: 8) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                    HStack(spacing: 8) {
+                        ForEach(row) { tile in
+                            NavigationLink(value: tile.route) {
+                                tileView(tile, height: height)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 14)
+        }
+    }
+
+    private var customizeButton: some View {
+        Button {
+            showMenuEditor = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 14, weight: .semibold))
+                Text(PZ.t("p19_menu_customize"))
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundColor(AT.tealText)
+            .padding(.horizontal, 16)
+            .frame(height: 38)
+            .background(Capsule().fill(AT.iconBg))
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 20)
+    }
+
+    private func tileView(_ tile: Tile, height: CGFloat = 128) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             AIcon(name: tile.icon, size: 22)
                 .frame(width: 38, height: 38)
@@ -385,7 +460,7 @@ struct MenuView: View {
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 11)
-        .frame(maxWidth: .infinity, minHeight: 128, maxHeight: 128, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(AT.tileStroke, lineWidth: 1))
         .overlay(alignment: .topTrailing) {

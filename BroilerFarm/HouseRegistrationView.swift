@@ -211,9 +211,7 @@ struct HouseRegistrationView: View {
                     .foregroundColor(MC.sub)
             }
             Spacer()
-            Button { siloToDelete = no } label: {
-                AIcon(name: "ic_delete", size: 22).frame(width: 40, height: 40)
-            }
+            RowActionButton(kind: .delete) { siloToDelete = no }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

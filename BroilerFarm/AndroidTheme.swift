@@ -35,7 +35,9 @@ struct AIcon: View {
     var tint: Color? = nil
 
     var body: some View {
-        if let tint {
+        if name == "ic_back" {
+            BackArrowIcon(size: size, tint: tint)
+        } else if let tint {
             Image(name)
                 .renderingMode(.template)
                 .resizable()
@@ -298,5 +300,23 @@ struct PinPad: View {
             showError = false
             locked = false
         }
+    }
+}
+
+/// The "back" arrow of every screen: a soft round button with a clean arrow.
+struct BackArrowIcon: View {
+    let size: CGFloat
+    var tint: Color? = nil
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(Color(hex: 0xEEF3F2))
+                .frame(width: size * 1.3, height: size * 1.3)
+            Image(systemName: "arrow.left")
+                .font(.system(size: size * 0.6, weight: .semibold))
+                .foregroundColor(tint ?? AT.text)
+        }
+        .frame(width: size, height: size)
     }
 }

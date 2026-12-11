@@ -283,12 +283,8 @@ struct StoragePharmacyHistoryView: View {
                     .padding(.vertical, 3)
                     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(MC.addFill))
                 Spacer()
-                Button { editItem = item } label: {
-                    AIcon(name: "ic_edit", size: 22).frame(width: 44, height: 44)
-                }
-                Button { confirmDelete(item) } label: {
-                    AIcon(name: "ic_delete", size: 22).frame(width: 44, height: 44)
-                }
+                RowActionButton(kind: .edit) { editItem = item }
+                RowActionButton(kind: .delete) { confirmDelete(item) }
             }
             Text(item.medicineName)
                 .font(.system(size: 18, weight: .bold))

@@ -320,14 +320,7 @@ struct MedicineRecordsView: View {
                          color: r.statusOngoing ? Color(hex: 0x2E7D32) : MC.sub)
                 }
                 Spacer()
-                Menu {
-                    Button(AL.t("delete_button"), role: .destructive) { deleteTarget = r }
-                } label: {
-                    Text("\u{22EF}")
-                        .font(.system(size: 24, weight: .bold))
-                        .foregroundColor(MC.sub)
-                        .frame(width: 48, height: 40)
-                }
+                RowActionButton(kind: .delete) { deleteTarget = r }
             }
 
             Text(r.name)

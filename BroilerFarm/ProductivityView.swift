@@ -576,36 +576,66 @@ struct ProductivityView: View {
         .toast($toastMessage)
         .keyboardOKToolbar()
         .task { await reload() }
-        .alert(AL.t("weight_overview_help_title").trimmingCharacters(in: .whitespacesAndNewlines), isPresented: $showHelp) {
-            Button(AL.t("ok"), role: .cancel) {}
-        } message: {
-            Text(AL.t("weight_overview_help_text").trimmingCharacters(in: .whitespacesAndNewlines))
-        }
-        .alert(screen?.alert?.title ?? "", isPresented: $showWeightAlert) {
-            Button(AL.t("ok"), role: .cancel) {}
-        } message: {
-            Text(screen?.alert?.message ?? "")
-        }
-        .alert(infoTitle, isPresented: Binding(get: { infoRow != nil }, set: { if !$0 { infoRow = nil } })) {
-            Button(AL.t("ok"), role: .cancel) {}
-        } message: {
-            Text(infoMessage)
-        }
-        .alert(AL.t("premium_title"), isPresented: $showPremium) {
-            Button(AL.t("ok"), role: .cancel) {}
-        } message: {
-            Text(AL.t("premium_feature_message"))
-        }
-        .confirmationDialog(AL.t("prod_finished_title"), isPresented: $showFinished, titleVisibility: .visible) {
-            ForEach(Array(finishedCards.enumerated()), id: \.offset) { _, f in
-                Button(AL.f("prod_finished_item", f.house, f.flockNo, f.deliveryDate)) { select(f) }
-            }
-            Button(AL.t("cancel"), role: .cancel) {}
-        }
+        .overlay { prodDialog }
         .sheet(isPresented: $showGoal) { goalSheet }
         .sheet(isPresented: $showEditor) {
             NormEditorView(crossName: screen?.flock.cross ?? "", profiles: bundle.profiles,
                            canEdit: canUseCustomNorms, onSaved: { Task { await reload() } })
+        }
+    }
+
+    // MARK: notices (one card design for help, weight alert, info, premium and the finished-flocks list)
+
+    private func closeDialogs() {
+        showHelp = false
+        showWeightAlert = false
+        infoRow = nil
+        showPremium = false
+        showFinished = false
+    }
+
+    private var activeNotice: (badge: String, danger: Bool, title: String, message: String)? {
+        let trim = { (s: String) in s.trimmingCharacters(in: .whitespacesAndNewlines) }
+        if showHelp {
+            return ("\u{2139}\u{FE0F}", false, trim(AL.t("weight_overview_help_title")), trim(AL.t("weight_overview_help_text")))
+        }
+        if showWeightAlert, let a = screen?.alert {
+            switch a.severity {
+            case .normal: return ("\u{2705}", false, a.title, a.message)
+            case .smallLag, .lagging: return ("\u{26A0}\u{FE0F}", false, a.title, a.message)
+            case .critical: return ("\u{26D4}", true, a.title, a.message)
+            }
+        }
+        if infoRow != nil { return ("\u{2139}\u{FE0F}", false, infoTitle, infoMessage) }
+        if showPremium {
+            return ("\u{2B50}", false, AL.t("premium_title"), AL.t("premium_feature_message"))
+        }
+        return nil
+    }
+
+    @ViewBuilder
+    private var prodDialog: some View {
+        if showFinished {
+            SDialogLayer(onDismiss: { showFinished = false }) {
+                SDialogCard(badge: "\u{1F4C1}", title: AL.t("prod_finished_title"),
+                            negative: AL.t("cancel"), onNegative: { showFinished = false }) {
+                    VStack(spacing: 8) {
+                        ForEach(Array(finishedCards.enumerated()), id: \.offset) { _, f in
+                            SOptionRow(icon: "\u{1F4CB}",
+                                       label: AL.f("prod_finished_item", f.house, f.flockNo, f.deliveryDate)) {
+                                showFinished = false
+                                select(f)
+                            }
+                        }
+                    }
+                    .padding(.top, 12)
+                }
+            }
+        } else if let n = activeNotice {
+            SDialogLayer(onDismiss: { closeDialogs() }) {
+                SDialogCard(badge: n.badge, danger: n.danger, title: n.title, message: n.message,
+                            positive: AL.t("ok"), onPositive: { closeDialogs() }) { EmptyView() }
+            }
         }
     }
 

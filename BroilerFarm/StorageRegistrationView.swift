@@ -5,6 +5,15 @@ struct StorageRegistrationView: View {
     @EnvironmentObject private var store: FarmStore
     @Environment(\.dismiss) private var dismiss
 
+    /// Opened from the daily log when the silo has too little feed: the feed form with that house.
+    var initialHouse: String? = nil
+    var startWithFeed = false
+
+    init(initialHouse: String? = nil, startWithFeed: Bool = false) {
+        self.initialHouse = initialHouse
+        self.startWithFeed = startWithFeed
+    }
+
     @State private var isFeed = true
     @State private var date = Date()
     @State private var house = ""
@@ -437,7 +446,15 @@ struct StorageRegistrationView: View {
 
     private func start() async {
         if store.houses.isEmpty { await store.load() }
-        if house.isEmpty, let first = houseNumbers.first { house = first }
+        if house.isEmpty {
+            if let wanted = initialHouse?.trimmingCharacters(in: .whitespacesAndNewlines), !wanted.isEmpty,
+               let match = houseNumbers.first(where: { $0.caseInsensitiveCompare(wanted) == .orderedSame }) {
+                house = match
+            } else if let first = houseNumbers.first {
+                house = first
+            }
+        }
+        if startWithFeed { isFeed = true }
         bundle = await StorageBundle.load(store.api)
     }
 

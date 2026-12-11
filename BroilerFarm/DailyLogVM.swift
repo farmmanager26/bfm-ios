@@ -77,8 +77,11 @@ final class DailyLogVM: ObservableObject {
     private var confirmCont: CheckedContinuation<Bool, Never>?
     private let defaults = UserDefaults.standard
 
-    init(store: FarmStore) {
+    private let startHouse: String?
+
+    init(store: FarmStore, startHouse: String? = nil) {
         self.store = store
+        self.startHouse = startHouse
     }
 
     // MARK: - Start / data
@@ -95,6 +98,11 @@ final class DailyLogVM: ObservableObject {
         if !list.isEmpty {
             let last = defaults.string(forKey: "dl.last_house")
             house = (last != nil && list.contains(last!)) ? last! : list[0]
+            // The house that was tapped in the main menu wins over the last used one.
+            if let wanted = startHouse?.trimmingCharacters(in: .whitespacesAndNewlines), !wanted.isEmpty,
+               let match = list.first(where: { $0.caseInsensitiveCompare(wanted) == .orderedSame }) {
+                house = match
+            }
         }
         applySelection()
         await refreshData()

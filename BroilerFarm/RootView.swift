@@ -6,12 +6,13 @@ enum Route: Hashable {
     case storageFeed, storagePharmacy
     case sellRecords, disinfectionRecords
     case vaccinationRecords, treatmentRecords, medicineCalendar
+    case dailyLogHouse(String)
 
     var titleKey: String {
         switch self {
         case .disinfection, .disinfectionRecords: return "t_disinfection"
         case .medicine, .vaccinationRecords, .treatmentRecords, .medicineCalendar: return "t_medicine"
-        case .dailyLog: return "t_daily"
+        case .dailyLog, .dailyLogHouse: return "t_daily"
         case .flocks: return "t_flocks"
         case .productivity: return "t_productivity"
         case .sales, .sellRecords: return "t_sales"
@@ -102,6 +103,8 @@ struct MainView: View {
             SettingsView()
         case .dailyLog:
             DailyLogView()
+        case .dailyLogHouse(let house):
+            DailyLogView(house: house)
         case .productivity:
             ProductivityView()
         case .houses:

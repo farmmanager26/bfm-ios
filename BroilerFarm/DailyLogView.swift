@@ -32,9 +32,15 @@ extension DLListKind: Identifiable {
 
 struct DailyLogView: View {
     @EnvironmentObject private var store: FarmStore
+    /// The house tapped in the main menu (nil = the last used house).
+    var house: String? = nil
+
+    init(house: String? = nil) {
+        self.house = house
+    }
 
     var body: some View {
-        DailyLogScreen(store: store)
+        DailyLogScreen(store: store, house: house)
     }
 }
 
@@ -52,8 +58,8 @@ struct DailyLogScreen: View {
     @State private var dontAsk = false
     @FocusState private var focus: DLFocus?
 
-    init(store: FarmStore) {
-        _vm = StateObject(wrappedValue: DailyLogVM(store: store))
+    init(store: FarmStore, house: String? = nil) {
+        _vm = StateObject(wrappedValue: DailyLogVM(store: store, startHouse: house))
     }
 
     var body: some View {
@@ -116,7 +122,7 @@ struct DailyLogScreen: View {
         } message: {
             Text((vm.feedDialog ?? "") + "\n\n" + AL.t("feed_dialog_hint"))
         }
-        .navigationDestination(isPresented: $goStorage) { StorageRegistrationView() }
+        .navigationDestination(isPresented: $goStorage) { StorageRegistrationView(initialHouse: vm.house, startWithFeed: true) }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()

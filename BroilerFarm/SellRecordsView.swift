@@ -302,14 +302,10 @@ struct SellRecordsView: View {
                     chip(AL.t("cycle_finished"), fill: Color(hex: 0xDDF3E4), color: AT.green)
                 }
                 Spacer(minLength: 0)
-                Button {
-                    actionRecord = r
-                    showActions = true
-                } label: {
-                    Text("\u{22EF}")
-                        .font(.system(size: 24, weight: .bold))
-                        .foregroundColor(MC.sub)
-                        .frame(width: 44, height: 36)
+                RowActionButton(kind: .edit) { beginEdit(r) }
+                RowActionButton(kind: .delete) {
+                    deleteRecord = r
+                    showDelete = true
                 }
             }
 
