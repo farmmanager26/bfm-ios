@@ -117,9 +117,9 @@ enum DisCalc {
     static func targetCode(_ raw: String) -> String {
         let value = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if value.contains("\u{43F}\u{43B}\u{43E}\u{449}") || value.contains("area") { return "area" }
-        if value.contains("\u{432}\u{43E}\u{434}") { return "water" }
-        if value.contains("feed") || value.contains("\u{43A}\u{43E}\u{440}\u{43C}") { return "feed" }
-        if value.contains("bird") || value.contains("\u{43A}\u{443}\u{440}\u{447}\u{430}\u{442}") { return "birds" }
+        if value.contains("\u{432}\u{43E}\u{434}") || value == "air" { return "water" }
+        if value.contains("feed") || value.contains("\u{43A}\u{43E}\u{440}\u{43C}") || value.contains("pakan") { return "feed" }
+        if value.contains("bird") || value.contains("\u{43A}\u{443}\u{440}\u{447}\u{430}\u{442}") || value.contains("ayam") || value.contains("ekor") { return "birds" }
         if value.contains("\u{436}\u{438}\u{432}") && value.contains("\u{43C}\u{430}\u{441}") { return "body_weight" }
         return value
     }

@@ -285,11 +285,11 @@ enum MedCalc {
         if value == "g" || value == "г" || value.hasPrefix("gram") || value.hasPrefix("грам") { return "g" }
         if value == "dose" || value == "doses" || value.hasPrefix("\u{434}\u{43E}\u{437}") || value == "dosis"
             || value.hasPrefix("dawk") { return "dose" }
-        if value == "pcs" || value == "pc" || value.hasPrefix("\u{448}\u{442}") || value.hasPrefix("szt") { return "pcs" }
+        if value == "pcs" || value == "pc" || value.hasPrefix("\u{448}\u{442}") || value.hasPrefix("szt") || value == "buah" { return "pcs" }
         if value == "head" || value == "heads" || value == "bird" || value == "birds" || value == "chick" || value == "chicks"
             || value.hasPrefix("гол") || value.hasPrefix("курч")
             || value.hasPrefix("ptak") || value.hasPrefix("kurcz") || value == "ave" || value == "aves"
-            || value == "pollo" || value == "pollos" { return "head" }
+            || value == "pollo" || value == "pollos" || value == "ekor" || value.hasPrefix("anak ayam") { return "head" }
         if value == "m2" { return "m2" }
         return value
     }
@@ -300,15 +300,15 @@ enum MedCalc {
         if value.isEmpty { return "" }
         func has(_ parts: String...) -> Bool { parts.contains { value.contains($0) } }
 
-        if has("water", "вода", "води", "woda", "agua") { return "water" }
-        if has("feed", "\u{43A}\u{43E}\u{440}\u{43C}", "pasz", "pienso", "alimento") { return "feed" }
+        if has("water", "вода", "води", "woda", "agua") || value == "air" { return "water" }
+        if has("feed", "\u{43A}\u{43E}\u{440}\u{43C}", "pasz", "pienso", "alimento", "pakan") { return "feed" }
         if has("bird", "chick", "head", "гол", "курч", "птиц",
-               "ptak", "kurcz", "szt", "pcs", "ave", "pollo") { return "birds" }
+               "ptak", "kurcz", "szt", "pcs", "ave", "pollo", "ekor", "ayam") { return "birds" }
         if has("body weight", "live weight", "\u{432}\u{430}\u{433}\u{430}", "masa cia\u{142}a", "masa ciala",
-               "peso corporal", "peso vivo")
+               "peso corporal", "peso vivo", "bobot badan")
             || (value.contains("жив") && value.contains("мас"))
             || (value.contains("маса") && value.contains("тіл")) { return "body_weight" }
-        if has("area", "площа", "powierzch", "superficie") { return "area" }
+        if has("area", "площа", "powierzch", "superficie", "luas") { return "area" }
         return value
     }
 

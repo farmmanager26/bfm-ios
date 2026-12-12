@@ -3,6 +3,15 @@ import Foundation
 /// Strings of patch 18 (planning from the vaccination / treatment screens, medicine picked from the storage).
 enum PY {
     private static let table: [String: [String: String]] = [
+        "id": [
+            "p18_plan_vaccination": "Rencanakan vaksinasi",
+            "p18_plan_treatment": "Rencanakan pengobatan",
+            "p18_choose_product": "Pilih dari gudang",
+            "p18_no_stock_vaccine": "Tidak ada vaksin di gudang kandang ini. Daftarkan vaksin di Gudang terlebih dahulu.",
+            "p18_no_stock_medicine": "Tidak ada obat di gudang kandang ini. Daftarkan obat di Gudang terlebih dahulu.",
+            "p18_dose_from_stock": "Dosis dari gudang: %@",
+            "p18_pick_from_list": "Pilih obat dari daftar gudang.",
+        ],
         "en": [
             "p18_plan_vaccination": "Plan vaccination",
             "p18_plan_treatment": "Plan treatment",

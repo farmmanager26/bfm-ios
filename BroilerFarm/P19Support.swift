@@ -3,6 +3,14 @@ import Foundation
 /// Strings of patch 19 (menu customization).
 enum PZ {
     private static let table: [String: [String: String]] = [
+        "id": [
+            "p19_menu_customize": "Sesuaikan menu",
+            "p19_menu_customize_title": "Sesuaikan menu",
+            "p19_menu_customize_hint": "Matikan ubin untuk menyembunyikannya. Seret pegangan untuk mengubah urutan. Ubin menyesuaikan ukuran agar memenuhi layar.",
+            "p19_menu_reset": "Atur ulang ke bawaan",
+            "p19_done": "Selesai",
+            "p19_menu_all_hidden": "Semua ubin disembunyikan. Ketuk “Sesuaikan menu” untuk memunculkannya kembali.",
+        ],
         "en": [
             "p19_menu_customize": "Customize menu",
             "p19_menu_customize_title": "Customize menu",

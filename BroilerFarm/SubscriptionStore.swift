@@ -23,6 +23,28 @@ enum SK {
     }
 
     private static let table: [String: [String: String]] = [
+        "id": [
+            "sk_title": "Langganan",
+            "sk_current": "Paket saat ini",
+            "sk_monthly": "Bulanan",
+            "sk_yearly": "Tahunan",
+            "sk_per_month": "%@ / bulan",
+            "sk_per_year": "%@ / tahun",
+            "sk_subscribe": "Berlangganan",
+            "sk_restore": "Pulihkan pembelian",
+            "sk_manage": "Kelola langganan",
+            "sk_loading": "Memuat harga\u{2026}",
+            "sk_unavailable": "Langganan tidak tersedia saat ini. Silakan coba lagi nanti.",
+            "sk_success": "Langganan diaktifkan. Terima kasih!",
+            "sk_restored": "Pembelian dipulihkan.",
+            "sk_nothing_to_restore": "Tidak ditemukan langganan aktif untuk Apple ID ini.",
+            "sk_pending": "Pembelian menunggu persetujuan.",
+            "sk_error_server": "Pembelian belum dapat dikonfirmasi dengan server. Akan dicoba lagi otomatis. Jika Premium tidak muncul, ketuk Pulihkan pembelian.",
+            "sk_error_forbidden": "Pembelian ini milik peternakan atau akun lain, atau hanya pemilik peternakan yang dapat mengelola langganan.",
+            "sk_error_conflict": "Langganan ini sudah terhubung ke peternakan lain, atau peternakan ini sudah memiliki paket aktif.",
+            "sk_other_store": "Peternakan ini sudah memiliki paket aktif yang dibeli di platform lain (%@). Kelola atau batalkan di toko tersebut.",
+            "sk_legal": "Pembayaran dibebankan ke akun Apple ID Anda saat Anda mengonfirmasi pembelian. Langganan diperpanjang otomatis dengan harga yang ditampilkan kecuali dibatalkan minimal 24 jam sebelum akhir periode berjalan. Anda dapat mengelola atau membatalkannya di pengaturan Apple ID (Pengaturan > nama Anda > Langganan).",
+        ],
         "en": [
             "sk_title": "Subscription",
             "sk_current": "Current plan",

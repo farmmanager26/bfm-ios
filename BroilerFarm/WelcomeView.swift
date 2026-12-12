@@ -15,6 +15,7 @@ struct WelcomeView: View {
         case "da": return "🇩🇰"
         case "pl": return "🇵🇱"
         case "es": return "🇪🇸"
+        case "id": return "🇮🇩"
         default: return "🇬🇧"
         }
     }
@@ -25,6 +26,7 @@ struct WelcomeView: View {
         case "da": return "DA"
         case "pl": return "PL"
         case "es": return "ES"
+        case "id": return "ID"
         default: return "EN"
         }
     }
@@ -111,6 +113,7 @@ struct WelcomeView: View {
             Button("🇵🇱  Polski") { lang = "pl" }
             Button("🇪🇸  Español") { lang = "es" }
             Button("🇩🇰  Dansk") { lang = "da" }
+            Button("🇮🇩  Bahasa Indonesia") { lang = "id" }
             Button(AL.t("cancel"), role: .cancel) {}
         }
     }

@@ -5,6 +5,15 @@ import SwiftUI
 enum StX {
     /// Messages that exist only in Ukrainian on Android; here in all three languages.
     private static let table: [String: [String: String]] = [
+        "id": [
+            "silo_max": "Tidak dapat menyimpan %@ kg. Maksimum untuk silo No.%@: %@ kg",
+            "silo_free": "Ruang di silo No.%@ tidak cukup. Tersedia: %@ kg, kosong: %@ kg",
+            "edit_qty_title": "Ubah jumlah",
+            "period_title": "Periode",
+            "period_from": "Dari",
+            "period_to": "Sampai",
+            "any_period": "Semua periode",
+        ],
         "en": [
             "silo_max": "Cannot save %@ kg. Maximum for silo No.%@: %@ kg",
             "silo_free": "Not enough space in silo No.%@. In stock: %@ kg, free: %@ kg",

@@ -181,7 +181,7 @@ struct SettingsView: View {
     private func copySupportEmail() {
         UIPasteboard.general.string = Self.supportEmail
         let texts = ["en": "Email copied", "uk": "Email \u{0441}\u{043A}\u{043E}\u{043F}\u{456}\u{439}\u{043E}\u{432}\u{430}\u{043D}\u{043E}",
-                     "da": "E-mail kopieret", "pl": "Skopiowano adres e-mail", "es": "Correo copiado"]
+                     "da": "E-mail kopieret", "pl": "Skopiowano adres e-mail", "es": "Correo copiado", "id": "Email disalin"]
         toastMessage = texts[AL.code] ?? texts["en"]
     }
 
@@ -319,6 +319,7 @@ struct SettingsView: View {
         case "da": return "Dansk"
         case "pl": return "Polski"
         case "es": return "Espa\u{00F1}ol"
+        case "id": return "Bahasa Indonesia"
         default: return "English"
         }
     }
@@ -329,6 +330,7 @@ struct SettingsView: View {
         case "da": return "\u{1F1E9}\u{1F1F0}"
         case "pl": return "\u{1F1F5}\u{1F1F1}"
         case "es": return "\u{1F1EA}\u{1F1F8}"
+        case "id": return "\u{1F1EE}\u{1F1E9}"
         default: return "\u{1F1EC}\u{1F1E7}"
         }
     }
@@ -695,6 +697,7 @@ struct SettingsView: View {
                     languageRow("\u{1F1F5}\u{1F1F1}", "Polski", "pl")
                     languageRow("\u{1F1EA}\u{1F1F8}", "Espa\u{00F1}ol", "es")
                     languageRow("\u{1F1E9}\u{1F1F0}", "Dansk", "da")
+                    languageRow("\u{1F1EE}\u{1F1E9}", "Bahasa Indonesia", "id")
                 }
             })
 
