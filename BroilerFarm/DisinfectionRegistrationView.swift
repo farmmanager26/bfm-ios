@@ -194,6 +194,10 @@ struct DisinfectionRegistrationView: View {
         .navigationDestination(isPresented: $goStorage) {
             StorageRegistrationView(initialHouse: trimmed(house), startWithMedicine: true)
         }
+        // Back from the Storage: the balances are fresh, so the red shortage line goes away.
+        .onChange(of: goStorage) { _, open in
+            if !open { Task { bundle = await DisBundle.load(store.api) } }
+        }
         .keyboardOKToolbar()
         .task { await start() }
         .alert(AL.t("disinfection_help_title").trimmingCharacters(in: .whitespacesAndNewlines), isPresented: $showHelp) {
@@ -319,9 +323,23 @@ struct DisinfectionRegistrationView: View {
                     .font(.system(size: 13))
                     .foregroundColor(MC.text)
             }
-            Text(s.stock)
-                .font(.system(size: 13, weight: .bold))
-                .foregroundColor(s.enough ? AT.green : Color(hex: 0xC62828))
+            if s.enough {
+                Text(s.stock)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(AT.green)
+            } else {
+                // A shortage: tapping it opens the Storage screen to register the missing disinfectant.
+                Button { goStorage = true } label: {
+                    Text(s.stock + "  \u{2022}  " + AL.t("stock_alert_open_storage") + " \u{203A}")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(Color(hex: 0xC62828))
+                        .underline()
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)

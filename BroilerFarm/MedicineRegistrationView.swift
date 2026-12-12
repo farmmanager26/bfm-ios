@@ -210,6 +210,10 @@ struct MedicineRegistrationView: View {
         .navigationDestination(isPresented: $goStorage) {
             StorageRegistrationView(initialHouse: trimmed(isVaccination ? vHouse : tHouse), startWithMedicine: true)
         }
+        // Back from the Storage: the balances are fresh, so the red shortage line goes away.
+        .onChange(of: goStorage) { _, open in
+            if !open { Task { bundle = await bundle.reloaded(store.api) } }
+        }
         .keyboardOKToolbar()
         .sheet(isPresented: $showPlan, onDismiss: {
             if let t = planVM?.toast, t == AL.t("cal_saved") {
@@ -417,6 +421,8 @@ struct MedicineRegistrationView: View {
         let text: String
         let color: Color
         let bold: Bool
+        /// A shortage line: tapping it opens the Storage screen to register the missing item.
+        var isShortage = false
     }
 
     private func stockLine(_ item: StPharm, used: Double?) -> SummaryLine {
@@ -431,7 +437,7 @@ struct MedicineRegistrationView: View {
                                color: Color(hex: 0x2E7D32), bold: false)
         }
         return SummaryLine(text: AL.f("mx_summary_stock_short", MedCalc.trim(item.quantity), unit),
-                           color: Color(hex: 0xC62828), bold: false)
+                           color: Color(hex: 0xC62828), bold: false, isShortage: true)
     }
 
     private var vaccinationSummary: [SummaryLine]? {
@@ -467,9 +473,22 @@ struct MedicineRegistrationView: View {
                 .font(.system(size: 13, weight: .bold))
                 .foregroundColor(MC.summaryTitle)
             ForEach(lines) { line in
-                Text(line.text)
-                    .font(.system(size: 13, weight: line.bold ? .bold : .regular))
-                    .foregroundColor(line.color)
+                if line.isShortage {
+                    Button { goStorage = true } label: {
+                        Text(line.text + "  \u{2022}  " + AL.t("stock_alert_open_storage") + " \u{203A}")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(line.color)
+                            .underline()
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Text(line.text)
+                        .font(.system(size: 13, weight: line.bold ? .bold : .regular))
+                        .foregroundColor(line.color)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
