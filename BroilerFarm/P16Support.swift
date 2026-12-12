@@ -4,6 +4,10 @@ import Foundation
 enum PX {
     private static let table: [String: [String: String]] = [
         "en": [
+            "p20_load_offline": "No connection with the server. Check the internet and open the screen again.",
+            "p20_load_session": "Your session has expired. Sign out and sign in again.",
+            "p20_load_server": "The server is temporarily unavailable. Try again in a minute.",
+            "p20_load_other": "Could not load the daily records. Close the screen and open it again.",
             "p16_next": "Next",
             "p16_verify_title": "Check your email",
             "p16_verify_message": "We sent a verification email to %@.\n\n1. Open the email.\n2. Tap the verification link in it.\n3. Come back and sign in.\n\nCan't find it? Check the Spam / Junk folder. Without verification you will not be able to sign in.",
@@ -30,6 +34,10 @@ enum PX {
             "p16_sell_weight_high": "Average weight %1$@ g per bird is too high for age %2$ld days (norm about %3$@ g). Check the total weight in kg."
         ],
         "uk": [
+            "p20_load_offline": "Немає зв'язку із сервером. Перевірте інтернет і відкрийте екран ще раз.",
+            "p20_load_session": "Сесія завершилась. Вийдіть із облікового запису й увійдіть знову.",
+            "p20_load_server": "Сервер тимчасово недоступний. Спробуйте ще раз за хвилину.",
+            "p20_load_other": "Не вдалося завантажити щоденні записи. Закрийте екран і відкрийте його знову.",
             "p16_next": "Далі",
             "p16_verify_title": "Перевірте пошту",
             "p16_verify_message": "Ми надіслали лист для підтвердження на %@.\n\n1. Відкрийте лист.\n2. Натисніть у ньому посилання для підтвердження.\n3. Поверніться в застосунок і увійдіть.\n\nНе знайшли лист? Перевірте папку «Спам». Без підтвердження пошти увійти не вийде.",
@@ -56,6 +64,10 @@ enum PX {
             "p16_sell_weight_high": "Середня вага %1$@ г на голову завелика для віку %2$ld дн. (норма близько %3$@ г). Перевірте загальну вагу в кг."
         ],
         "da": [
+            "p20_load_offline": "Ingen forbindelse til serveren. Tjek internettet, og åbn skærmen igen.",
+            "p20_load_session": "Din session er udløbet. Log ud, og log ind igen.",
+            "p20_load_server": "Serveren er midlertidigt utilgængelig. Prøv igen om et øjeblik.",
+            "p20_load_other": "Dagsregistreringerne kunne ikke indlæses. Luk skærmen, og åbn den igen.",
             "p16_next": "Næste",
             "p16_verify_title": "Tjek din e-mail",
             "p16_verify_message": "Vi har sendt en bekræftelsesmail til %@.\n\n1. Åbn mailen.\n2. Tryk på bekræftelseslinket i den.\n3. Kom tilbage og log ind.\n\nKan du ikke finde den? Tjek mappen Spam / Uønsket post. Uden bekræftelse kan du ikke logge ind.",
@@ -82,6 +94,10 @@ enum PX {
             "p16_sell_weight_high": "Gennemsnitsvægten %1$@ g pr. dyr er for høj for alderen %2$ld dage (norm ca. %3$@ g). Kontroller samlet vægt i kg."
         ],
         "pl": [
+            "p20_load_offline": "Brak połączenia z serwerem. Sprawdź internet i otwórz ekran ponownie.",
+            "p20_load_session": "Sesja wygasła. Wyloguj się i zaloguj ponownie.",
+            "p20_load_server": "Serwer jest chwilowo niedostępny. Spróbuj ponownie za minutę.",
+            "p20_load_other": "Nie udało się wczytać zapisów dziennych. Zamknij ekran i otwórz go ponownie.",
             "p16_next": "Dalej",
             "p16_verify_title": "Sprawdź pocztę",
             "p16_verify_message": "Wysłaliśmy e-mail weryfikacyjny na adres %@.\n\n1. Otwórz wiadomość.\n2. Kliknij w niej link weryfikacyjny.\n3. Wróć do aplikacji i zaloguj się.\n\nNie widzisz wiadomości? Sprawdź folder Spam. Bez weryfikacji nie można się zalogować.",
@@ -108,6 +124,10 @@ enum PX {
             "p16_sell_weight_high": "Średnia waga %1$@ g na sztukę jest za wysoka dla wieku %2$ld dni (norma ok. %3$@ g). Sprawdź łączną wagę w kg."
         ],
         "es": [
+            "p20_load_offline": "Sin conexión con el servidor. Comprueba internet y abre la pantalla de nuevo.",
+            "p20_load_session": "La sesión ha caducado. Cierra sesión e inicia sesión de nuevo.",
+            "p20_load_server": "El servidor no está disponible temporalmente. Inténtalo de nuevo en un minuto.",
+            "p20_load_other": "No se pudieron cargar los registros diarios. Cierra la pantalla y ábrela de nuevo.",
             "p16_next": "Siguiente",
             "p16_verify_title": "Revise su correo",
             "p16_verify_message": "Hemos enviado un correo de verificación a %@.\n\n1. Abra el correo.\n2. Pulse el enlace de verificación.\n3. Vuelva a la aplicación e inicie sesión.\n\n¿No lo encuentra? Revise la carpeta de Spam / Correo no deseado. Sin verificación no podrá iniciar sesión.",
@@ -134,6 +154,16 @@ enum PX {
             "p16_sell_weight_high": "El peso medio %1$@ g por ave es demasiado alto para la edad de %2$ld días (norma aprox. %3$@ g). Compruebe el peso total en kg."
         ]
     ]
+
+    /// A readable reason for a failed load (instead of the raw endpoint name).
+    static func loadFailure(_ error: Error?) -> String {
+        if let api = error as? ApiError {
+            if api.status == 401 || api.status == 403 { return t("p20_load_session") }
+            if api.status >= 500 || api.status == 0 { return t("p20_load_server") }
+        }
+        if error is URLError { return t("p20_load_offline") }
+        return t("p20_load_other")
+    }
 
     static func t(_ key: String) -> String {
         table[AL.code]?[key] ?? table["en"]?[key] ?? key

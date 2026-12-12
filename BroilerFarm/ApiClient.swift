@@ -3,7 +3,18 @@ import Foundation
 struct ApiError: LocalizedError {
     let status: Int
     let body: String
-    var errorDescription: String? { "HTTP \(status) \(body.prefix(160))" }
+    /// What the user sees: a plain sentence. The HTTP code stays in brackets for support.
+    var errorDescription: String? {
+        if status == 401 || status == 403 { return PX.t("p20_load_session") + " (HTTP \(status))" }
+        if status == 0 || status >= 500 { return PX.t("p20_load_server") + " (HTTP \(status))" }
+        let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let data = text.data(using: .utf8),
+           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let message = (obj["message"] as? String) ?? (obj["error"] as? String), !message.isEmpty {
+            return message
+        }
+        return text.isEmpty ? "HTTP \(status)" : String(text.prefix(300))
+    }
 }
 
 /// Talks to the same REST API as the website and the Android app.

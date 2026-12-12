@@ -93,7 +93,16 @@ final class DailyLogVM: ObservableObject {
             refreshSilos()
             return
         }
-        if store.flocks.isEmpty && store.houses.isEmpty { await store.load() }
+        if store.flocks.isEmpty && store.houses.isEmpty {
+            await store.load()
+            // Still nothing: the server may have been asleep. Try again twice before showing an empty screen.
+            var attempt = 0
+            while store.flocks.isEmpty && store.houses.isEmpty && attempt < 2 {
+                attempt += 1
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                await store.load()
+            }
+        }
         let list = houses
         if !list.isEmpty {
             let last = defaults.string(forKey: "dl.last_house")
@@ -114,8 +123,26 @@ final class DailyLogVM: ObservableObject {
         try? await store.api.get(path)
     }
 
+    private var lastLoadError: Error?
+
+    /// The server can be slow to answer right after a pause: two more attempts before an error is shown.
+    private func fetchWithRetry<T: Decodable>(_ path: String) async -> T? {
+        for attempt in 0..<3 {
+            do {
+                let value: T = try await store.api.get(path)
+                lastLoadError = nil
+                return value
+            } catch {
+                lastLoadError = error
+                if let api = error as? ApiError, api.status == 401 || api.status == 403 { return nil }
+                if attempt < 2 { try? await Task.sleep(nanoseconds: UInt64(1_500_000_000) * UInt64(attempt + 1)) }
+            }
+        }
+        return nil
+    }
+
     func refreshData() async {
-        async let snap: DLSnapshot? = fetch("/api/daily-log")
+        async let snap: DLSnapshot? = fetchWithRetry("/api/daily-log")
         async let storage: DLStorageSnapshot? = fetch("/api/storage")
         async let treat: [DLTreatment]? = fetch("/api/medicine/treatments")
         async let sold: [DLSale]? = fetch("/api/sells")
@@ -125,7 +152,7 @@ final class DailyLogVM: ObservableObject {
             logs = s.logs
             catalogs = s.catalogItems
         } else if !loaded {
-            toast = AL.f("error_with_message", "daily-log")
+            toast = PX.loadFailure(lastLoadError)
         }
         if let s = await storage {
             deliveries = s.feed

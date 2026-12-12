@@ -65,6 +65,7 @@ struct DailyLogScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     CalendarBanner()
@@ -83,11 +84,22 @@ struct DailyLogScreen: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 4)
-                .padding(.bottom, 16)
+                // room under the last fields, so that every field can be lifted above the keyboard
+                .padding(.bottom, focus == nil ? 16 : 260)
             }
             .scrollDismissesKeyboard(.interactively)
-            bottomBar
+            // The field being typed in is lifted to the middle of the free area above the keyboard.
+            .onChange(of: focus) { _, new in
+                guard let new else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(new, anchor: .center) }
+                }
+            }
+            }
+            // While typing, the Save button is hidden: it would take the space of the fields (it returns with the keyboard closed).
+            if focus == nil { bottomBar }
         }
+        .animation(.easeOut(duration: 0.2), value: focus == nil)
         .background(AT.screenBg.ignoresSafeArea())
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
@@ -907,6 +919,7 @@ struct DLInput: View {
             .font(.system(size: 15))
             .foregroundColor(Color(hex: 0x1F2937))
             .focused(focus, equals: id)
+            .id(id)
             .padding(.horizontal, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white))

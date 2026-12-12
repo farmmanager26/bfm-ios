@@ -558,6 +558,9 @@ enum StFmt {
     /// Message of a refused request: the server text when there is one.
     static func reason(_ error: Error) -> String {
         if let api = error as? ApiError {
+            if api.status == 0 || api.status >= 500 || api.status == 401 || api.status == 403 {
+                return api.errorDescription ?? "HTTP \(api.status)"
+            }
             let text = api.body.trimmingCharacters(in: .whitespacesAndNewlines)
             if let data = text.data(using: .utf8),
                let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -566,6 +569,7 @@ enum StFmt {
             }
             return text.isEmpty ? "HTTP \(api.status)" : String(text.prefix(300))
         }
+        if error is URLError { return PX.t("p20_load_offline") }
         return error.localizedDescription
     }
 }
