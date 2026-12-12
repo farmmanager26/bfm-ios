@@ -112,12 +112,13 @@ enum CalFmt {
         return parts.joined(separator: " \u{2022} ")
     }
 
-    /// Android: MedicineCalendarReminders.qualifiesOn - announced from "days before" until a week after the plan.
+    /// Android: MedicineCalendarReminders.qualifiesOn - announced from "days before" and kept until the event is registered
+    /// (here up to a month after the plan, so that a forgotten one does not hang forever).
     static func qualifies(_ e: CalEvent, day: Int) -> Bool {
         if e.status != "PLANNED" { return false }
         let planned = dayStart(e.plannedDateMillis)
         let first = DLDay.millis(DLDay.add(date(planned), days: -min(max(e.remindDaysBefore, 0), 30)))
-        let last = DLDay.millis(DLDay.add(date(planned), days: 7))
+        let last = DLDay.millis(DLDay.add(date(planned), days: 30))
         return day >= first && day <= last
     }
 
@@ -225,7 +226,7 @@ enum CalReminders {
         for e in events where e.status == "PLANNED" {
             let planned = CalFmt.dayStart(e.plannedDateMillis)
             let before = min(max(e.remindDaysBefore, 0), 30)
-            var days = [-before, 0, 1]
+            var days = [-before] + Array(0...7)
             days = Array(Set(days)).sorted()
             for offset in days {
                 let day = DLDay.add(CalFmt.date(planned), days: offset)
@@ -1133,36 +1134,84 @@ struct CalFormSheet: View {
     }
 }
 
+// MARK: - Plan shared by the Daily Log banner (Android: MedicineCalendarBanner + MedicineCalendarRepository)
+
+/// Skips a broken element instead of failing the whole list.
+private struct LossyCalEvent: Decodable {
+    let value: CalEvent?
+    init(from decoder: Decoder) throws { value = try? CalEvent(from: decoder) }
+}
+
+/// The planned events the banner shows. Reloaded every time the Daily Log is shown, when the app comes back
+/// and after a registration; an event closed on the phone disappears at once, even before the server confirms it.
+@MainActor
+final class CalendarPlan: ObservableObject {
+    static let shared = CalendarPlan()
+
+    @Published private(set) var events: [CalEvent] = []
+    private var closedHere = Set<Int>()
+    private var loading = false
+
+    /// Planned events that are not registered yet.
+    var open: [CalEvent] {
+        let pending = MedCalendarLinks.pendingEventIds
+        return events.filter { $0.status == "PLANNED" && !closedHere.contains($0.id) && !pending.contains($0.id) }
+    }
+
+    func refresh(_ api: ApiClient) async {
+        if loading { return }
+        loading = true
+        defer { loading = false }
+        await MedCalendarLinks.flush(api)
+        if let list: [LossyCalEvent] = try? await api.get("/api/medicine/calendar") {
+            events = list.compactMap { $0.value }
+            closedHere = closedHere.filter { id in events.contains { $0.id == id && $0.status == "PLANNED" } }
+        }
+        await CalReminders.reschedule(open)
+    }
+
+    /// The event was registered: hide it and cancel its reminders.
+    func markClosed(_ eventId: Int, api: ApiClient) {
+        closedHere.insert(eventId)
+        objectWillChange.send()
+        let center = UNUserNotificationCenter.current()
+        Task {
+            let prefix = "bfm.cal.\(eventId)."
+            let pending = await center.pendingNotificationRequests().map { $0.identifier }.filter { $0.hasPrefix(prefix) }
+            center.removePendingNotificationRequests(withIdentifiers: pending)
+            let delivered = await center.deliveredNotifications().map { $0.request.identifier }.filter { $0.hasPrefix(prefix) }
+            center.removeDeliveredNotifications(withIdentifiers: delivered)
+            await refresh(api)
+        }
+    }
+}
+
 // MARK: - Banner (Android: MedicineCalendarBanner on the Daily Log screen)
 
 struct CalendarBanner: View {
     @EnvironmentObject private var store: FarmStore
-    @State private var events: [CalEvent] = []
+    @Environment(\.scenePhase) private var scenePhase
+    @ObservedObject private var plan = CalendarPlan.shared
 
     private let maxLines = 3
 
-    private func bannerLines(_ active: [CalEvent]) -> [String] {
+    private func line(_ e: CalEvent) -> String {
         let today = DLDay.millis(Date())
-        var lines = active.prefix(maxLines).map { e in
-            "\(CalFmt.whenLabel(e, today: today)): \(CalFmt.kindLabel(e.kind)) \u{2022} \(AL.f("house_value", e.houseNumber)) \u{2022} \(CalFmt.describe(e))"
-        }
-        if active.count > maxLines { lines.append(AL.f("cal_banner_more", active.count - maxLines)) }
-        return lines
+        return "\(CalFmt.whenLabel(e, today: today)): \(CalFmt.kindLabel(e.kind)) \u{2022} \(AL.f("house_value", e.houseNumber)) \u{2022} \(CalFmt.describe(e))"
     }
 
     var body: some View {
-        let active = CalFmt.activeToday(events)
+        let active = CalFmt.activeToday(plan.open)
         Group {
             if !active.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\u{1F514} " + AL.t("cal_banner_title"))
                         .font(.system(size: 14, weight: .bold))
                         .foregroundColor(CalC.tealDark)
-                    // Each planned item opens its registration form directly.
-                    let lines = bannerLines(active)
-                    ForEach(Array(active.prefix(maxLines).enumerated()), id: \.offset) { idx, e in
+                    // Each planned item opens its registration form, filled in; saving it closes the item.
+                    ForEach(active.prefix(maxLines)) { e in
                         NavigationLink(value: Route.medicineEvent(e.registrationPrefill)) {
-                            Text(lines[idx] + "  \u{203A}")
+                            Text(line(e) + "  \u{203A}")
                                 .font(.system(size: 13))
                                 .foregroundColor(CalC.text)
                                 .lineSpacing(2)
@@ -1195,11 +1244,13 @@ struct CalendarBanner: View {
                 .padding(.bottom, 10)
             }
         }
-        .task {
-            if let list: [CalEvent] = try? await store.api.get("/api/medicine/calendar") {
-                events = list
-                await CalReminders.reschedule(list)
-            }
+        // Every time the screen is shown (also when coming back from the registration or the calendar).
+        .onAppear { Task { await plan.refresh(store.api) } }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await plan.refresh(store.api) } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Offline.synced)) { _ in
+            Task { await plan.refresh(store.api) }
         }
     }
 }

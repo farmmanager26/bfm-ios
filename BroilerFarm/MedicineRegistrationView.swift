@@ -801,6 +801,7 @@ struct MedicineRegistrationView: View {
         if eventId <= 0 { return false }
         calendarEventId = 0
         let synced = await MedCalendarLinks.link(store.api, eventId: eventId, recordId: recordId, day: day)
+        CalendarPlan.shared.markClosed(eventId, api: store.api)
         try? await Task.sleep(nanoseconds: 700_000_000)
         toastMessage = AL.t(synced ? "cal_linked" : "cal_link_pending")
         try? await Task.sleep(nanoseconds: 900_000_000)
