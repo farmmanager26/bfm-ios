@@ -8,7 +8,7 @@ import StoreKit
 /// Premium bought elsewhere (Google Play, website) still shows as the plan of the farm.
 /// To turn the purchase screen on, set this to true.
 enum IAP {
-    static let purchasesEnabled = false
+    static let purchasesEnabled = true
 }
 
 // MARK: - Texts of the subscription screen (en / uk / da / pl / es)
