@@ -941,6 +941,21 @@ struct ProductivityView: View {
     }
 
     private func ovRow(_ row: ProdOvRow) -> some View {
+        VStack(spacing: 0) {
+            ovRowCells(row)
+            if let note = row.note {
+                Text(note)
+                    .font(.system(size: 11))
+                    .foregroundColor(PC.sub)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 6)
+            }
+        }
+    }
+
+    private func ovRowCells(_ row: ProdOvRow) -> some View {
         WeightedRow(weights: ovWeights) {
             HStack(spacing: 4) {
                 Text(metricName(row.metric)).font(.system(size: 12)).foregroundColor(PC.ink)
@@ -1057,12 +1072,7 @@ struct ProductivityView: View {
     }
 
     private func toggleMetric(_ m: ProdChartMetric) {
-        if let i = metrics.firstIndex(of: m) {
-            if metrics.count > 1 { metrics.remove(at: i) }
-        } else {
-            metrics.append(m)
-            if metrics.count > 2 { metrics.removeFirst() }
-        }
+        metrics = [m]   // one indicator at a time
         selectedX = nil
     }
 

@@ -308,6 +308,23 @@ struct StorageRegistrationView: View {
 
     // MARK: pharmacy form
 
+    /// Quantities registered earlier for the same medicine, most used first (Android: MedQtyHistory).
+    private var medQtySuggestions: [String] {
+        let name = trimmed(medName).lowercased()
+        if name.isEmpty { return [] }
+        var counts: [Double: Int] = [:]
+        var order: [Double] = []
+        for item in bundle.pharmacy where item.quantity > 0 && trimmed(item.medicineName).lowercased() == name {
+            if counts[item.quantity] == nil { order.append(item.quantity) }
+            counts[item.quantity, default: 0] += 1
+        }
+        let ranked = order.enumerated().sorted { a, b in
+            let ca = counts[a.element] ?? 0, cb = counts[b.element] ?? 0
+            return ca != cb ? ca > cb : a.offset < b.offset
+        }
+        return ranked.prefix(4).map { StFmt.trimmed($0.element) }
+    }
+
     @ViewBuilder
     private var pharmacyForm: some View {
         catalogRow(.medTypes, label: AL.t("medicine_type"), value: medType, onPick: { picked in
@@ -322,7 +339,27 @@ struct StorageRegistrationView: View {
 
         HStack(alignment: .top, spacing: 12) {
             StLabeled(label: AL.t("medication_quantity")) {
-                StTextBox(placeholder: "0", text: $medQty, keyboard: .decimalPad)
+                VStack(alignment: .leading, spacing: 6) {
+                    StTextBox(placeholder: "0", text: $medQty, keyboard: .decimalPad)
+                    if !medQtySuggestions.isEmpty {
+                        HStack(spacing: 6) {
+                            ForEach(medQtySuggestions, id: \.self) { q in
+                                Button {
+                                    medQty = q
+                                } label: {
+                                    Text(q)
+                                        .font(.system(size: 13, weight: .bold))
+                                        .foregroundColor(MC.save)
+                                        .padding(.horizontal, 12)
+                                        .frame(height: 30)
+                                        .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Color.white))
+                                        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(MC.stroke, lineWidth: 1))
+                                }
+                            }
+                            Spacer(minLength: 0)
+                        }
+                    }
+                }
             }
             StLabeled(label: AL.t("unit")) {
                 StPicker(placeholder: "-", value: medUnit, options: medUnits) { medUnit = $0 }

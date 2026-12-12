@@ -1347,16 +1347,7 @@ struct DailyHistoryView: View {
                     .foregroundColor(HV.text)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button(action: { showCompare = true }) {
-                    Text(AL.t("hist_compare"))
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundColor(HV.tealDark)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(hex: 0xE3F5F2)))
-                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(HV.teal, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
+                // one indicator at a time: the two-indicator comparison link is hidden
             }
             HStack(spacing: 8) {
                 if let big = h.big {

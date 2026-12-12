@@ -7,11 +7,12 @@ enum Route: Hashable {
     case sellRecords, disinfectionRecords
     case vaccinationRecords, treatmentRecords, medicineCalendar
     case dailyLogHouse(String)
+    case medicineEvent(MedCalendarPrefill)
 
     var titleKey: String {
         switch self {
         case .disinfection, .disinfectionRecords: return "t_disinfection"
-        case .medicine, .vaccinationRecords, .treatmentRecords, .medicineCalendar: return "t_medicine"
+        case .medicine, .vaccinationRecords, .treatmentRecords, .medicineCalendar, .medicineEvent: return "t_medicine"
         case .dailyLog, .dailyLogHouse: return "t_daily"
         case .flocks: return "t_flocks"
         case .productivity: return "t_productivity"
@@ -62,6 +63,19 @@ struct MainView: View {
     @EnvironmentObject private var app: AppState
     @Environment(\.scenePhase) private var scenePhase
     @State private var toastMessage: String?
+    @ObservedObject private var notifRouter = NotificationRouter.shared
+
+    /// A tapped vaccination / treatment reminder opens its registration form directly.
+    private func openPendingReminder() {
+        if let route = notifRouter.pendingRoute {
+            notifRouter.pendingRoute = nil
+            app.path = [route]
+            return
+        }
+        guard let plan = notifRouter.pending else { return }
+        notifRouter.pending = nil
+        app.path = [.medicineEvent(plan)]
+    }
 
     var body: some View {
         NavigationStack(path: $app.path) {
@@ -77,9 +91,12 @@ struct MainView: View {
                 app.notice = nil
             }
             app.guardSession(auth: auth)
+            openPendingReminder()
             await store.load()
             await Reminders.refresh(api: store.api)
         }
+        .onChange(of: notifRouter.pending) { _, _ in openPendingReminder() }
+        .onChange(of: notifRouter.pendingRoute) { _, _ in openPendingReminder() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 app.guardSession(auth: auth)
@@ -117,6 +134,8 @@ struct MainView: View {
             StoragePharmacyHistoryView()
         case .medicine:
             MedicineRegistrationView()
+        case .medicineEvent(let plan):
+            MedicineRegistrationView(prefill: plan)
         case .vaccinationRecords:
             MedicineRecordsView(initialType: "vaccination")
         case .treatmentRecords:

@@ -711,27 +711,39 @@ enum Reminders {
             .removePendingNotificationRequests(withIdentifiers: [feedId, slaughterId, treatmentId])
     }
 
-    /// The next 09:00 (today when it is still before 09:00).
+    /// The next 08:00 (today when it is still before 08:00).
     private static func nextDelivery() -> Date {
         let calendar = Calendar.current
         let now = Date()
         var parts = calendar.dateComponents([.year, .month, .day], from: now)
-        parts.hour = 9
+        parts.hour = 8
         parts.minute = 0
         let today = calendar.date(from: parts) ?? now.addingTimeInterval(3600)
         if today > now { return today }
         return calendar.date(byAdding: .day, value: 1, to: today) ?? now.addingTimeInterval(86_400)
     }
 
-    private static func schedule(id: String, title: String, text: String, at date: Date) async {
+    private static func schedule(id: String, title: String, text: String, at date: Date,
+                                 info: [AnyHashable: Any] = [:]) async {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = text
         content.sound = .default
+        content.userInfo = info
         let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
         let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
         try? await UNUserNotificationCenter.current().add(request)
+    }
+
+    static func sendTest() async {
+        let content = UNMutableNotificationContent()
+        content.title = AL.t("notif_test_title")
+        content.body = AL.t("notif_test_text")
+        content.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 3, repeats: false)
+        try? await UNUserNotificationCenter.current()
+            .add(UNNotificationRequest(identifier: "bfm.reminder.test", content: content, trigger: trigger))
     }
 
     private static func remove(_ id: String) {
@@ -756,14 +768,23 @@ enum Reminders {
 
         // 1. Low feed (Android: checkLowFeed)
         if NotifPrefs.feed {
-            let storage: StSnapshot? = try? await api.get("/api/storage")
-            let daily: DLSnapshot? = try? await api.get("/api/daily-log")
-            if let storage, let daily {
-                let items = lowFeed(feed: storage.feed, logs: daily.logs)
+            // The silo content comes from the server: the same figure the Storage screen shows.
+            // The local calculation is only used when the server cannot be reached.
+            var items: [String]?
+            let balance: StSiloBalanceSnapshot? = try? await api.get("/api/storage/silo-balance?toDayMillis=\(DLDay.millis(Date()))")
+            if let balance, !balance.houses.isEmpty {
+                items = lowFeedFromServer(balance)
+            } else {
+                let storage: StSnapshot? = try? await api.get("/api/storage")
+                let daily: DLSnapshot? = try? await api.get("/api/daily-log")
+                if let storage, let daily { items = lowFeed(feed: storage.feed, logs: daily.logs) }
+            }
+            if let items {
                 if items.isEmpty {
                     remove(feedId)
                 } else {
-                    await schedule(id: feedId, title: AL.t("notif_low_feed_title"), text: items.joined(separator: "; "), at: when)
+                    await schedule(id: feedId, title: AL.t("notif_low_feed_title"), text: items.joined(separator: "; "),
+                                   at: when, info: ["bfm_target": "storage_feed"])
                 }
             }
         } else {
@@ -799,6 +820,18 @@ enum Reminders {
         } else {
             remove(treatmentId)
         }
+    }
+
+    private static func lowFeedFromServer(_ snapshot: StSiloBalanceSnapshot) -> [String] {
+        var result: [String] = []
+        for house in snapshot.houses {
+            for silo in house.silos where silo.contentKg < Double(NotifPrefs.feedThresholdKg) {
+                let houseText = AL.f("house_value", house.houseNumber)
+                let siloText = AL.f("silo_label_storage", silo.siloNo)
+                result.append(AL.f("notif_feed_item_format", houseText + " \u{2022} " + siloText, max(0, silo.contentKg)))
+            }
+        }
+        return result
     }
 
     /// Silo balance = everything delivered - everything the daily records took from that silo.

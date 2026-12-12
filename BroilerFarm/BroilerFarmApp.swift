@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct BroilerFarmApp: App {
@@ -7,6 +8,7 @@ struct BroilerFarmApp: App {
     @StateObject private var app: AppState
 
     init() {
+        UNUserNotificationCenter.current().delegate = NotificationRouter.shared
         let auth = AuthService()
         let api = ApiClient(auth: auth)
         _auth = StateObject(wrappedValue: auth)

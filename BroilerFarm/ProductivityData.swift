@@ -44,6 +44,8 @@ struct ProdOvRow: Identifiable {
     let dataDate: String
     let dataDay: Int
     let normToday: String?
+    /// Plain-language reason why the value is missing, or comes from an earlier weighing.
+    var note: String? = nil
 
     var id: Int {
         switch metric {
@@ -458,19 +460,53 @@ enum ProdCalc {
         var out: [ProdOvRow] = []
         let dash = "\u{2014}"
 
-        // weight-dependent block
+        // FCR at one weighing, or why it cannot be calculated there.
+        // Feed has to be logged on at least 70 % of the days up to that weighing.
+        func fcrAt(_ r: ProdRow) -> (value: Double?, reason: String?) {
+            let m = r.dateMillis
+            if r.day < 1 || m <= 0 { return (nil, AL.t("fcr_why_no_weighing")) }
+            let t = totalsAt(ctx, m)
+            if t.feedKg <= 0 { return (nil, AL.t("fcr_why_no_feed")) }
+            let liveBirds = max(0, initial - t.dead - t.culled - t.soldCount)
+            let denom = Double(liveBirds) * (Double(r.factWeight) / 1000.0) + t.soldKg
+            if denom <= 0 { return (nil, AL.t("fcr_why_no_birds")) }
+            let feedDays = Set(logs.filter { $0.dateDayMillis <= m + 86_399_999 && $0.feedKg > 0 }.map { $0.dateDayMillis }).count
+            if feedDays * 100 < (r.day + 1) * 70 {
+                return (nil, AL.f("fcr_why_feed_gaps", feedDays, r.day + 1))
+            }
+            return (t.feedKg / denom, nil)
+        }
+
+        // The latest weighing at which FCR can be calculated; PEF uses the same one.
         var fcrNow: Double?
         var fcrNormNow: Double?
+        var fcrNote: String?
+        var pick: ProdRow?
         if let last, weightMillis > 0 {
-            let t = totalsAt(ctx, weightMillis)
-            let liveBirds = max(0, initial - t.dead - t.culled - t.soldCount)
-            let weightKg = Double(last.factWeight) / 1000.0
-            let denom = Double(liveBirds) * weightKg + t.soldKg
-            // FCR means nothing when feed was logged on only a few days
-            let loggedDays = Set(logs.filter { $0.dateDayMillis <= weightMillis + 86_399_999 && $0.feedKg > 0 }.map { $0.dateDayMillis }).count
-            let covered = loggedDays * 100 >= (weightDay + 1) * 70
-            fcrNow = (denom > 0 && t.feedKg > 0 && covered) ? t.feedKg / denom : nil
-            fcrNormNow = positive(normAt(fcrCurve, min(weightDay, maxDay))?.targetValue)
+            let lastCalc = fcrAt(last)
+            fcrNote = lastCalc.reason
+            if let v = lastCalc.value {
+                fcrNow = v
+                pick = last
+            } else {
+                for r in rows.reversed().dropFirst() {
+                    let c = fcrAt(r)
+                    if let v = c.value {
+                        fcrNow = v
+                        pick = r
+                        fcrNote = AL.f("fcr_why_earlier", r.day)
+                        break
+                    }
+                }
+            }
+        } else {
+            fcrNote = AL.t("fcr_why_no_weighing")
+        }
+        let fcrMillis = pick?.dateMillis ?? weightMillis
+        let fcrDay = pick?.day ?? weightDay
+        let fcrDate = fcrMillis > 0 ? dm(fcrMillis) : weightDate
+        if pick != nil {
+            fcrNormNow = positive(normAt(fcrCurve, min(fcrDay, maxDay))?.targetValue)
         }
 
         // weight
@@ -523,7 +559,7 @@ enum ProdCalc {
 
         // FCR
         if let fcr = fcrNow {
-            let norm = normAt(fcrCurve, min(weightDay, maxDay))
+            let norm = normAt(fcrCurve, min(fcrDay, maxDay))
             let target = positive(norm?.targetValue)
             var level: ProdLevel = .neutral
             if let norm, let target {
@@ -537,11 +573,11 @@ enum ProdCalc {
             out.append(ProdOvRow(metric: .fcr, fact: fmt(fcr, 2),
                                  norm: target.map { fmt($0, 2) } ?? dash,
                                  diff: target.map { signed(fcr - $0, 2) } ?? dash,
-                                 level: level, dataDate: weightDate, dataDay: weightDay,
-                                 normToday: target.map { fmt($0, 2) }))
+                                 level: level, dataDate: fcrDate, dataDay: fcrDay,
+                                 normToday: target.map { fmt($0, 2) }, note: fcrNote))
         } else {
             out.append(ProdOvRow(metric: .fcr, fact: dash, norm: dash, diff: dash, level: .neutral,
-                                 dataDate: weightDate, dataDay: weightDay, normToday: nil))
+                                 dataDate: weightDate, dataDay: weightDay, normToday: nil, note: fcrNote))
         }
 
         // log-dependent block (as of the last daily record)
@@ -635,14 +671,19 @@ enum ProdCalc {
 
             let livability = initial > 0 ? Double(initial - t.dead - t.culled) * 100.0 / Double(initial) : 0.0
             var pef: Double?
-            if let fcr = fcrNow, fcr > 0, weightDay > 0, initial > 0 {
-                pef = livability * (Double(last.factWeight) / 1000.0) / (Double(weightDay) * fcr) * 100.0
+            var pefLivability = livability
+            if let p = pick {
+                let tp = totalsAt(ctx, p.dateMillis)
+                pefLivability = initial > 0 ? Double(initial - tp.dead - tp.culled) * 100.0 / Double(initial) : 0.0
+            }
+            if let fcr = fcrNow, fcr > 0, fcrDay > 0, initial > 0, let p = pick {
+                pef = pefLivability * (Double(p.factWeight) / 1000.0) / (Double(fcrDay) * fcr) * 100.0
             }
             // PEF norm from the cross norms of the same day
-            let mortNormTarget = finite(normAt(mortCurve, min(weightDay, maxDay))?.targetValue)
+            let mortNormTarget = finite(normAt(mortCurve, min(fcrDay, maxDay))?.targetValue)
             var pefNorm: Double?
-            if let fn = fcrNormNow, fn > 0, last.normWeight > 0, let mn = mortNormTarget, weightDay > 0 {
-                pefNorm = (100.0 - mn) * (Double(last.normWeight) / 1000.0) / (Double(weightDay) * fn) * 100.0
+            if let fn = fcrNormNow, fn > 0, let p = pick, p.normWeight > 0, let mn = mortNormTarget, fcrDay > 0 {
+                pefNorm = (100.0 - mn) * (Double(p.normWeight) / 1000.0) / (Double(fcrDay) * fn) * 100.0
             }
             var pefPct: Double?
             if let pef, let pefNorm, pefNorm > 0 { pefPct = (pef - pefNorm) * 100.0 / pefNorm }
@@ -656,8 +697,10 @@ enum ProdCalc {
                                  fact: pef.map { fmt($0, 0) } ?? dash,
                                  norm: pefNorm.map { fmt($0, 0) } ?? dash,
                                  diff: pefDiff, level: pefLevel,
-                                 dataDate: weightDate, dataDay: weightDay,
-                                 normToday: pefNorm.map { fmt($0, 0) }))
+                                 dataDate: pef != nil ? fcrDate : weightDate,
+                                 dataDay: pef != nil ? fcrDay : weightDay,
+                                 normToday: pefNorm.map { fmt($0, 0) },
+                                 note: pef == nil ? fcrNote : nil))
         } else {
             out.append(ProdOvRow(metric: .density, fact: dash, norm: dash, diff: dash, level: .neutral,
                                  dataDate: "-", dataDay: -1, normToday: nil))
@@ -821,6 +864,9 @@ enum ProdCalc {
             let live = max(0, initial - lost - soldCount)
             let denom = Double(live) * Double(r.factWeight) / 1000.0 + soldKg
             if feedKg <= 0 || denom <= 0 { continue }
+            // Same rule as on the overview and on the server: feed must be logged on 70% of the days so far.
+            let feedDays = Set(logs.filter { $0.dateDayMillis <= millis + 86_399_999 && $0.feedKg > 0 }.map { $0.dateDayMillis }).count
+            if feedDays * 100 < (r.day + 1) * 70 { continue }
             let n = normAt(fcrCurve, clamp(r.day))
             fcrPoints.append(ProdChartPoint(day: r.day, date: dm(millis), fact: feedKg / denom,
                                             norm: positive(n?.targetValue), warnMin: n?.warningMin, warnMax: n?.warningMax))
@@ -868,7 +914,10 @@ enum ProdCalc {
             let soldKg = sUp.reduce(0.0) { $0 + $1.totalWeightKg }
             let live = max(0, initial - lostW - soldCount)
             let denom = Double(live) * Double(last.factWeight) / 1000.0 + soldKg
-            if feed > 0 && denom > 0 {
+            // Same rule as on the overview and on the server: feed must be logged on 70% of the days.
+            let feedDays = Set(logs.filter { $0.dateDayMillis <= wMillis + 86_399_999 && $0.feedKg > 0 }.map { $0.dateDayMillis }).count
+            let covered = feedDays * 100 >= (last.day + 1) * 70
+            if feed > 0 && denom > 0 && covered {
                 let value = feed / denom
                 fcr = value
                 if last.day > 0 && initial > 0 {

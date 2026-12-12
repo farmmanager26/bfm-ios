@@ -132,7 +132,7 @@ struct SellBundle {
                 sameHouse(t.houseNumber, house)
                     && (t.flockNo == nil || t.flockNo == flockNo)
                     && t.startDateMillis <= saleDay
-                    && t.withdrawalEndMillis >= saleDay
+                    && t.withdrawalEndMillis > saleDay
             }
             .max { $0.withdrawalEndMillis < $1.withdrawalEndMillis }
     }

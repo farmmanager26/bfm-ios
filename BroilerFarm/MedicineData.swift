@@ -729,7 +729,7 @@ struct MedRow: Identifiable {
             let flock = bundle.lastFlock(t.houseNumber)
             let ongoing = t.treatmentDays > 0 && todayMillis >= t.startDateMillis && todayMillis < finish
             let planned = todayMillis < t.startDateMillis
-            let withdrawalActive = t.withdrawalEndMillis >= todayMillis
+            let withdrawalActive = t.withdrawalEndMillis > todayMillis
             let currentDay = Int((Double(todayMillis - t.startDateMillis) / 86_400_000.0).rounded(.towardZero)) + 1
 
             let status: String

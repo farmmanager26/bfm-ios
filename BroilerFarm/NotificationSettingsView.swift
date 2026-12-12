@@ -95,6 +95,17 @@ struct NotificationSettingsView: View {
                     }
                     .buttonStyle(.plain)
                     .padding(.top, 20)
+
+                    Button(action: sendTest) {
+                        Text(AL.t("notif_test_button"))
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundColor(SC.tealButton)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 48)
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(SC.tealButton, lineWidth: 1.5))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 10)
                 }
                 .padding(.horizontal, 12)
                 .padding(.top, 24)
@@ -199,6 +210,18 @@ struct NotificationSettingsView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
         .frame(minHeight: 54)
+    }
+
+    /// Android: btnTestNotification. A notification a few seconds from now, to see that they work.
+    private func sendTest() {
+        Task {
+            if await Reminders.requestPermission() {
+                await Reminders.sendTest()
+                toastMessage = AL.t("notif_test_sent")
+            } else {
+                toastMessage = AL.t("notif_blocked_in_system")
+            }
+        }
     }
 
     // MARK: save (Android: saveValues)

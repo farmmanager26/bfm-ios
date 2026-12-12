@@ -68,6 +68,17 @@ struct SellRegistrationView: View {
         return f
     }
 
+    /// The two most recent distinct sold counts (Android: quickCounts); 100 / 500 until there is history.
+    private var quickCounts: [Int] {
+        var out: [Int] = []
+        for r in bundle.sales.sorted(by: { ($0.dateMillis, $0.id) > ($1.dateMillis, $1.id) }) where r.soldCount > 0 {
+            if !out.contains(r.soldCount) { out.append(r.soldCount) }
+            if out.count == 2 { break }
+        }
+        for fallback in [100, 500] where out.count < 2 && !out.contains(fallback) { out.append(fallback) }
+        return out
+    }
+
     /// Live birds in the selected flock (Android: availableBirds).
     private var available: Int? { selectedFlock.map { bundle.actualBirds($0) } }
 
@@ -221,8 +232,9 @@ struct SellRegistrationView: View {
             if let a = available {
                 chip(AL.f("mx_sl_all_chip", a)) { count = String(a) }
             }
-            chip("100") { count = "100" }
-            chip("500") { count = "500" }
+            ForEach(quickCounts, id: \.self) { n in
+                chip(String(n)) { count = String(n) }
+            }
             Spacer(minLength: 0)
         }
         .padding(.top, 8)

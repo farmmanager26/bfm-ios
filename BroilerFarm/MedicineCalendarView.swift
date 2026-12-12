@@ -152,6 +152,59 @@ enum CalFmt {
     }
 }
 
+// MARK: - Opening the registration form from a planned event
+
+extension CalEvent {
+    /// The same fields Android passes as cal_* extras to the Medicine screen.
+    var registrationPrefill: MedCalendarPrefill {
+        MedCalendarPrefill(eventId: clientEventId, kind: kind, house: houseNumber, disease: disease,
+                           product: productName, method: method, amount: plannedAmount,
+                           unit: unit, days: treatmentDays)
+    }
+
+    /// Notification payload that carries the prefill.
+    var notificationInfo: [AnyHashable: Any] {
+        ["bfm_ev": clientEventId, "bfm_kind": kind, "bfm_house": houseNumber, "bfm_disease": disease,
+         "bfm_product": productName, "bfm_method": method, "bfm_amount": plannedAmount,
+         "bfm_unit": unit, "bfm_days": treatmentDays]
+    }
+}
+
+/// Receives taps on the reminder notifications (Android: PinLoginActivity target "medicine_event").
+final class NotificationRouter: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
+    static let shared = NotificationRouter()
+    @Published var pending: MedCalendarPrefill?
+    /// A tapped reminder that opens a plain screen (e.g. "storage_feed").
+    @Published var pendingRoute: Route?
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                didReceive response: UNNotificationResponse) async {
+        let i = response.notification.request.content.userInfo
+        if let target = i["bfm_target"] as? String, target == "storage_feed" {
+            await MainActor.run { self.pendingRoute = .storageFeed }
+            return
+        }
+        guard let id = i["bfm_ev"] as? Int else { return }
+        let plan = MedCalendarPrefill(
+            eventId: id,
+            kind: i["bfm_kind"] as? String ?? "VACCINATION",
+            house: i["bfm_house"] as? String ?? "",
+            disease: i["bfm_disease"] as? String ?? "",
+            product: i["bfm_product"] as? String ?? "",
+            method: i["bfm_method"] as? String ?? "",
+            amount: i["bfm_amount"] as? Double ?? 0,
+            unit: i["bfm_unit"] as? String ?? "",
+            days: i["bfm_days"] as? Int ?? 1)
+        await MainActor.run { self.pending = plan }
+    }
+
+    /// Show reminders also while the app is open.
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
+    }
+}
+
 // MARK: - Reminders (Android: MedicineCalendarReminders, here as local notifications)
 
 enum CalReminders {
@@ -192,6 +245,7 @@ enum CalReminders {
             if !e.disease.trimmingCharacters(in: .whitespaces).isEmpty { body += "\n" + e.disease }
             content.body = body
             content.sound = .default
+            content.userInfo = e.notificationInfo
             let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: item.0)
             let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
             try? await center.add(UNNotificationRequest(identifier: item.1, content: content, trigger: trigger))
@@ -1099,28 +1153,44 @@ struct CalendarBanner: View {
         let active = CalFmt.activeToday(events)
         Group {
             if !active.isEmpty {
-                NavigationLink(value: Route.medicineCalendar) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("\u{1F514} " + AL.t("cal_banner_title"))
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundColor(CalC.tealDark)
-                        Text(bannerLines(active).joined(separator: "\n"))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\u{1F514} " + AL.t("cal_banner_title"))
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(CalC.tealDark)
+                    // Each planned item opens its registration form directly.
+                    let lines = bannerLines(active)
+                    ForEach(Array(active.prefix(maxLines).enumerated()), id: \.offset) { idx, e in
+                        NavigationLink(value: Route.medicineEvent(e.registrationPrefill)) {
+                            Text(lines[idx] + "  \u{203A}")
+                                .font(.system(size: 13))
+                                .foregroundColor(CalC.text)
+                                .lineSpacing(2)
+                                .multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.vertical, 3)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if active.count > maxLines {
+                        Text(AL.f("cal_banner_more", active.count - maxLines))
                             .font(.system(size: 13))
                             .foregroundColor(CalC.text)
-                            .lineSpacing(2)
-                            .multilineTextAlignment(.leading)
+                    }
+                    NavigationLink(value: Route.medicineCalendar) {
                         Text(AL.t("cal_banner_open") + " \u{2192}")
                             .font(.system(size: 12, weight: .bold))
                             .foregroundColor(CalC.tealDark)
                             .padding(.top, 2)
+                            .contentShape(Rectangle())
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: 0xE8F7F5)))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color(hex: 0xBFE3DF), lineWidth: 1))
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: 0xE8F7F5)))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color(hex: 0xBFE3DF), lineWidth: 1))
                 .padding(.bottom, 10)
             }
         }
