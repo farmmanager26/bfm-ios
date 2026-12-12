@@ -1202,7 +1202,9 @@ struct CalendarBanner: View {
 
     var body: some View {
         let active = CalFmt.activeToday(plan.open)
-        Group {
+        // The container always has a real child (the invisible line at the end): modifiers on an EMPTY group,
+        // while nothing is shown yet, are never run by SwiftUI, and then the plan would never be loaded.
+        VStack(spacing: 0) {
             if !active.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\u{1F514} " + AL.t("cal_banner_title"))
@@ -1243,6 +1245,7 @@ struct CalendarBanner: View {
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color(hex: 0xBFE3DF), lineWidth: 1))
                 .padding(.bottom, 10)
             }
+            Color.clear.frame(height: 1)
         }
         // Every time the screen is shown (also when coming back from the registration or the calendar).
         .onAppear { Task { await plan.refresh(store.api) } }
