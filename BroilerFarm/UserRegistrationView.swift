@@ -174,6 +174,7 @@ struct UserRegistrationView: View {
                 .padding(.bottom, 28)
             }
             .scrollDismissesKeyboard(.interactively)
+            .keyboardLiftScroll()
         }
         .toast($toastMessage)
         .alert(PX.t("p16_verify_title"), isPresented: $showVerifyInfo) {

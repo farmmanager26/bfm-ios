@@ -736,6 +736,24 @@ enum Reminders {
         try? await UNUserNotificationCenter.current().add(request)
     }
 
+    /// One immediate notification per day for a key (so it does not repeat every time the app is opened).
+    private static func announceNow(key: String, title: String, text: String, info: [AnyHashable: Any]) async {
+        let defaults = UserDefaults.standard
+        let storeKey = "bfm.notif.announced." + key
+        let today = DLDay.millis(Date())
+        if defaults.integer(forKey: storeKey) == today { return }
+        defaults.set(today, forKey: storeKey)
+
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = text
+        content.sound = .default
+        content.userInfo = info
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 2, repeats: false)
+        try? await UNUserNotificationCenter.current()
+            .add(UNNotificationRequest(identifier: "bfm.reminder.now." + key, content: content, trigger: trigger))
+    }
+
     static func sendTest() async {
         let content = UNMutableNotificationContent()
         content.title = AL.t("notif_test_title")
@@ -785,6 +803,10 @@ enum Reminders {
                 } else {
                     await schedule(id: feedId, title: AL.t("notif_low_feed_title"), text: items.joined(separator: "; "),
                                    at: when, info: ["bfm_target": "storage_feed"])
+                    // An iPhone cannot run the check by itself at 08:00 like the Android app, so the shortage is also
+                    // announced right away, once a day, when the app is opened.
+                    await announceNow(key: "feed", title: AL.t("notif_low_feed_title"),
+                                      text: items.joined(separator: "; "), info: ["bfm_target": "storage_feed"])
                 }
             }
         } else {

@@ -4,6 +4,14 @@ import Foundation
 enum PX {
     private static let table: [String: [String: String]] = [
         "en": [
+            "p22_offline": "No internet. Records are kept on the phone and will be sent automatically.",
+            "p22_offline_pending": "No internet. Waiting to be sent: %d.",
+            "p22_syncing": "Sending changes: %d…",
+            "p22_pending": "Not sent yet: %d.",
+            "p22_send_now": "Send",
+            "p22_rejected": "The server did not accept %d change(s). Check your records.",
+            "p22_ok": "OK",
+            "p21_shortage_title": "Not enough in stock",
             "p20_load_offline": "No connection with the server. Check the internet and open the screen again.",
             "p20_load_session": "Your session has expired. Sign out and sign in again.",
             "p20_load_server": "The server is temporarily unavailable. Try again in a minute.",
@@ -34,6 +42,14 @@ enum PX {
             "p16_sell_weight_high": "Average weight %1$@ g per bird is too high for age %2$ld days (norm about %3$@ g). Check the total weight in kg."
         ],
         "uk": [
+            "p22_offline": "Немає інтернету. Записи зберігаються на телефоні й відправляться самі.",
+            "p22_offline_pending": "Немає інтернету. Чекає відправки: %d.",
+            "p22_syncing": "Відправляю зміни: %d…",
+            "p22_pending": "Ще не відправлено: %d.",
+            "p22_send_now": "Надіслати",
+            "p22_rejected": "Сервер не прийняв змін: %d. Перевірте свої записи.",
+            "p22_ok": "OK",
+            "p21_shortage_title": "Недостатньо на складі",
             "p20_load_offline": "Немає зв'язку із сервером. Перевірте інтернет і відкрийте екран ще раз.",
             "p20_load_session": "Сесія завершилась. Вийдіть із облікового запису й увійдіть знову.",
             "p20_load_server": "Сервер тимчасово недоступний. Спробуйте ще раз за хвилину.",
@@ -64,6 +80,14 @@ enum PX {
             "p16_sell_weight_high": "Середня вага %1$@ г на голову завелика для віку %2$ld дн. (норма близько %3$@ г). Перевірте загальну вагу в кг."
         ],
         "da": [
+            "p22_offline": "Ingen internet. Registreringer gemmes på telefonen og sendes automatisk.",
+            "p22_offline_pending": "Ingen internet. Venter på at blive sendt: %d.",
+            "p22_syncing": "Sender ændringer: %d…",
+            "p22_pending": "Endnu ikke sendt: %d.",
+            "p22_send_now": "Send",
+            "p22_rejected": "Serveren afviste %d ændring(er). Tjek dine registreringer.",
+            "p22_ok": "OK",
+            "p21_shortage_title": "Ikke nok på lager",
             "p20_load_offline": "Ingen forbindelse til serveren. Tjek internettet, og åbn skærmen igen.",
             "p20_load_session": "Din session er udløbet. Log ud, og log ind igen.",
             "p20_load_server": "Serveren er midlertidigt utilgængelig. Prøv igen om et øjeblik.",
@@ -94,6 +118,14 @@ enum PX {
             "p16_sell_weight_high": "Gennemsnitsvægten %1$@ g pr. dyr er for høj for alderen %2$ld dage (norm ca. %3$@ g). Kontroller samlet vægt i kg."
         ],
         "pl": [
+            "p22_offline": "Brak internetu. Wpisy są zapisane w telefonie i zostaną wysłane automatycznie.",
+            "p22_offline_pending": "Brak internetu. Czeka na wysłanie: %d.",
+            "p22_syncing": "Wysyłam zmiany: %d…",
+            "p22_pending": "Jeszcze nie wysłano: %d.",
+            "p22_send_now": "Wyślij",
+            "p22_rejected": "Serwer nie przyjął zmian: %d. Sprawdź swoje wpisy.",
+            "p22_ok": "OK",
+            "p21_shortage_title": "Za mało w magazynie",
             "p20_load_offline": "Brak połączenia z serwerem. Sprawdź internet i otwórz ekran ponownie.",
             "p20_load_session": "Sesja wygasła. Wyloguj się i zaloguj ponownie.",
             "p20_load_server": "Serwer jest chwilowo niedostępny. Spróbuj ponownie za minutę.",
@@ -124,6 +156,14 @@ enum PX {
             "p16_sell_weight_high": "Średnia waga %1$@ g na sztukę jest za wysoka dla wieku %2$ld dni (norma ok. %3$@ g). Sprawdź łączną wagę w kg."
         ],
         "es": [
+            "p22_offline": "Sin internet. Los registros se guardan en el teléfono y se enviarán solos.",
+            "p22_offline_pending": "Sin internet. Pendientes de enviar: %d.",
+            "p22_syncing": "Enviando cambios: %d…",
+            "p22_pending": "Aún sin enviar: %d.",
+            "p22_send_now": "Enviar",
+            "p22_rejected": "El servidor no aceptó %d cambio(s). Revisa tus registros.",
+            "p22_ok": "OK",
+            "p21_shortage_title": "No hay suficiente en el almacén",
             "p20_load_offline": "Sin conexión con el servidor. Comprueba internet y abre la pantalla de nuevo.",
             "p20_load_session": "La sesión ha caducado. Cierra sesión e inicia sesión de nuevo.",
             "p20_load_server": "El servidor no está disponible temporalmente. Inténtalo de nuevo en un minuto.",

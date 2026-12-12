@@ -8,10 +8,12 @@ struct StorageRegistrationView: View {
     /// Opened from the daily log when the silo has too little feed: the feed form with that house.
     var initialHouse: String? = nil
     var startWithFeed = false
+    var startWithMedicine = false
 
-    init(initialHouse: String? = nil, startWithFeed: Bool = false) {
+    init(initialHouse: String? = nil, startWithFeed: Bool = false, startWithMedicine: Bool = false) {
         self.initialHouse = initialHouse
         self.startWithFeed = startWithFeed
+        self.startWithMedicine = startWithMedicine
     }
 
     @State private var isFeed = true
@@ -235,8 +237,9 @@ struct StorageRegistrationView: View {
                 .padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.interactively)
+            .keyboardLiftScroll()
 
-            bottomBar
+            HideWhileTyping { bottomBar }
         }
         .background(AT.screenBg.ignoresSafeArea())
         .navigationBarBackButtonHidden(true)
@@ -492,6 +495,7 @@ struct StorageRegistrationView: View {
             }
         }
         if startWithFeed { isFeed = true }
+        if startWithMedicine { isFeed = false }
         bundle = await StorageBundle.load(store.api)
     }
 

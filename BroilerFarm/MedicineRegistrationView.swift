@@ -74,6 +74,8 @@ struct MedicineRegistrationView: View {
     @State private var removed: [String: Set<String>] = [:]
     @State private var busy = false
     @State private var toastMessage: String?
+    @State private var shortage: String?
+    @State private var goStorage = false
     @State private var showHelp = false
     @State private var started = false
     @State private var calendarEventId = 0
@@ -196,13 +198,18 @@ struct MedicineRegistrationView: View {
                 .padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.interactively)
+            .keyboardLiftScroll()
 
-            bottomBar
+            HideWhileTyping { bottomBar }
         }
         .background(AT.screenBg.ignoresSafeArea())
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .toast($toastMessage)
+        .stockShortageAlert($shortage) { goStorage = true }
+        .navigationDestination(isPresented: $goStorage) {
+            StorageRegistrationView(initialHouse: trimmed(isVaccination ? vHouse : tHouse), startWithMedicine: true)
+        }
         .keyboardOKToolbar()
         .sheet(isPresented: $showPlan, onDismiss: {
             if let t = planVM?.toast, t == AL.t("cal_saved") {
@@ -706,7 +713,7 @@ struct MedicineRegistrationView: View {
             return
         }
         if item.quantity < used {
-            toastMessage = "Недостатньо вакцини на складі. Доступно: \(MedCalc.trim(item.quantity)) \(item.unit)"
+            shortage = AL.f("not_enough_vaccine_full", MedCalc.trim(item.quantity), item.unit)
             return
         }
         let dosage = MedCalc.structured(item).map { MedCalc.storageText($0) } ?? item.dosageText
@@ -761,7 +768,7 @@ struct MedicineRegistrationView: View {
             return
         }
         if item.quantity < used {
-            toastMessage = AL.f("not_enough_medicine_full", MedCalc.trim(item.quantity), item.unit)
+            shortage = AL.f("not_enough_medicine_full", MedCalc.trim(item.quantity), item.unit)
             return
         }
         let end = MedRow.addDays(start, item.withdrawalDays)

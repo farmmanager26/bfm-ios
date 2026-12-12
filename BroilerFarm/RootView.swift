@@ -49,6 +49,7 @@ struct RootView: View {
         .animation(.easeInOut(duration: 0.15), value: app.stage)
         .onChange(of: auth.isSignedIn) { _, signedIn in
             if !signedIn {
+                Offline.wipe()
                 store.clear()
                 app.path = []
                 if app.stage == .main || app.stage == .securitySetup { app.stage = .login }
@@ -84,8 +85,14 @@ struct MainView: View {
                     destination(route)
                 }
         }
+        .safeAreaInset(edge: .top, spacing: 0) { OfflineBar() }
         .toast($toastMessage)
+        .onReceive(NotificationCenter.default.publisher(for: Offline.synced)) { _ in
+            Task { await store.load() }
+        }
         .task {
+            Offline.start()
+            await store.api.flushQueue()
             if let notice = app.notice {
                 toastMessage = notice
                 app.notice = nil
@@ -100,6 +107,7 @@ struct MainView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 app.guardSession(auth: auth)
+                Task { await store.api.flushQueue() }
                 Task { await Reminders.refresh(api: store.api) }
             }
         }

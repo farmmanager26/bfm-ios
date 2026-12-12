@@ -942,6 +942,7 @@ struct CalFormSheet: View {
                 .padding(.bottom, 12)
             }
             .scrollDismissesKeyboard(.interactively)
+            .keyboardLiftScroll()
 
             if let errorText {
                 Text(errorText)

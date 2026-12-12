@@ -24,6 +24,7 @@ final class ApiClient {
 
     init(auth: AuthService) {
         self.auth = auth
+        Offline.attach(self)
     }
 
     func useWorkspace(_ id: String?) {
@@ -31,8 +32,21 @@ final class ApiClient {
     }
 
     func get<T: Decodable>(_ path: String, includeWorkspace: Bool = true) async throws -> T {
-        let data = try await send("GET", path, body: nil, includeWorkspace: includeWorkspace)
-        return try JSONDecoder().decode(T.self, from: data)
+        let scope = includeWorkspace ? workspaceId : nil
+        do {
+            let data = try await rawSend("GET", path, body: nil, includeWorkspace: includeWorkspace)
+            let value = try JSONDecoder().decode(T.self, from: data)
+            OfflineCache.shared.save(data, workspace: scope, path: path)
+            Offline.markOnline(true)
+            if OfflineQueue.shared.count > 0 { Task { await self.flushQueue() } }
+            return value
+        } catch {
+            // No connection: the copy saved at the last successful read (with the waiting writes added to it).
+            guard Offline.isTransport(error), let saved = OfflineCache.shared.load(workspace: scope, path: path),
+                  let value = try? JSONDecoder().decode(T.self, from: saved) else { throw error }
+            Offline.markOnline(false)
+            return value
+        }
     }
 
     /// Public endpoint without a Firebase token (Android: lookupFarm during registration).
@@ -49,9 +63,29 @@ final class ApiClient {
         return try JSONDecoder().decode(T.self, from: data)
     }
 
-    /// Sends a request and returns the raw response body.
+    /// Sends a request and returns the raw response body. A write that cannot reach the server and is safe to repeat
+    /// waits in the offline queue and is sent when the connection is back.
     @discardableResult
     func send(_ method: String, _ path: String, body: Data? = nil, includeWorkspace: Bool = true) async throws -> Data {
+        if method == "GET" {
+            return try await rawSend(method, path, body: body, includeWorkspace: includeWorkspace)
+        }
+        do {
+            let data = try await rawSend(method, path, body: body, includeWorkspace: includeWorkspace)
+            Offline.markOnline(true)
+            if OfflineQueue.shared.count > 0 { Task { await self.flushQueue() } }
+            return data
+        } catch {
+            guard let rule = OfflineRules.rule(method, path), Offline.isTransport(error, certainlyNotSent: rule.strict) else { throw error }
+            Offline.enqueue(method: method, path: path, body: body, includeWorkspace: includeWorkspace,
+                            workspaceId: workspaceId, rule: rule)
+            return Data("{}".utf8)
+        }
+    }
+
+    /// One request to the server, nothing queued and nothing saved.
+    func rawSend(_ method: String, _ path: String, body: Data? = nil, includeWorkspace: Bool = true,
+                 workspaceOverride: String? = nil) async throws -> Data {
         let token = try await auth.validToken()
         guard let url = URL(string: Config.apiBase + path) else { throw ApiError(status: 0, body: "Bad URL") }
 
@@ -60,8 +94,8 @@ final class ApiClient {
         request.timeoutInterval = 30
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        if includeWorkspace, let workspaceId {
-            request.setValue(workspaceId, forHTTPHeaderField: "X-Workspace-Id")
+        if includeWorkspace, let workspace = workspaceOverride ?? workspaceId {
+            request.setValue(workspace, forHTTPHeaderField: "X-Workspace-Id")
         }
         if let body {
             request.httpBody = body

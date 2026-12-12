@@ -165,8 +165,9 @@ struct SellRegistrationView: View {
                 .padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.interactively)
+            .keyboardLiftScroll()
 
-            bottomBar
+            HideWhileTyping { bottomBar }
         }
         .background(AT.screenBg.ignoresSafeArea())
         .navigationBarBackButtonHidden(true)

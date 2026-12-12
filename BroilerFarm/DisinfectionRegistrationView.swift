@@ -56,6 +56,8 @@ struct DisinfectionRegistrationView: View {
     @State private var methods: [String] = []
     @State private var busy = false
     @State private var toastMessage: String?
+    @State private var shortage: String?
+    @State private var goStorage = false
     @State private var showHelp = false
     @State private var loadedEdit = false
 
@@ -180,13 +182,18 @@ struct DisinfectionRegistrationView: View {
                 .padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.interactively)
+            .keyboardLiftScroll()
 
-            bottomBar
+            HideWhileTyping { bottomBar }
         }
         .background(AT.screenBg.ignoresSafeArea())
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .toast($toastMessage)
+        .stockShortageAlert($shortage) { goStorage = true }
+        .navigationDestination(isPresented: $goStorage) {
+            StorageRegistrationView(initialHouse: trimmed(house), startWithMedicine: true)
+        }
         .keyboardOKToolbar()
         .task { await start() }
         .alert(AL.t("disinfection_help_title").trimmingCharacters(in: .whitespacesAndNewlines), isPresented: $showHelp) {
@@ -507,7 +514,7 @@ struct DisinfectionRegistrationView: View {
                     available += DisCalc.convert(old.disinfectantUsed, from: old.disinfectantUnit, to: oldStock.unit)
                 }
                 if available < newUse {
-                    toastMessage = AL.f("not_enough_disinfectant_full", DisCalc.trim(available), stock.unit)
+                    shortage = AL.f("not_enough_disinfectant_full", DisCalc.trim(available), stock.unit)
                     return
                 }
                 try await DisApi.edit(store.api, record: old, used: amount, usedUnit: trimmed(usedUnit),
@@ -516,7 +523,7 @@ struct DisinfectionRegistrationView: View {
                                       responsible: trimmed(responsible), exposure: exposureHours)
             } else {
                 if stock.quantity < newUse {
-                    toastMessage = AL.f("not_enough_disinfectant_full", DisCalc.trim(stock.quantity), stock.unit)
+                    shortage = AL.f("not_enough_disinfectant_full", DisCalc.trim(stock.quantity), stock.unit)
                     return
                 }
                 try await DisApi.create(store.api, stock: stock, used: amount, usedUnit: trimmed(usedUnit),

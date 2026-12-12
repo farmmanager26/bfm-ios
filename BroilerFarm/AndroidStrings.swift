@@ -1453,6 +1453,8 @@ enum AL {
             "notif_test_text": "There is nothing to remind you about right now. Reminders arrive every day at 08:00.",
             "notif_test_sent": "Test sent. Check the notification bar.",
             "notif_blocked_in_system": "Notifications are blocked for this app in the phone settings. Allow them there and try again.",
+            "not_enough_vaccine_full": "Not enough vaccine in storage. Available: %1$@ %2$@",
+            "stock_alert_open_storage": "Open storage",
         ],
         "uk": [
             "account_type_company": "Ферма / компанія",
@@ -2890,6 +2892,8 @@ enum AL {
             "notif_test_text": "Зараз немає про що нагадувати. Нагадування приходять щодня о 08:00.",
             "notif_test_sent": "Тест надіслано. Перегляньте панель сповіщень.",
             "notif_blocked_in_system": "Сповіщення для застосунку заблоковані в налаштуваннях телефону. Дозвольте їх там і спробуйте знову.",
+            "not_enough_vaccine_full": "Недостатньо вакцини на складі. Доступно: %1$@ %2$@",
+            "stock_alert_open_storage": "На склад",
         ],
         "da": [
             "account_type_company": "Farm / virksomhed",
@@ -4327,6 +4331,8 @@ enum AL {
             "notif_test_text": "Der er intet at minde dig om lige nu. Påmindelser kommer hver dag kl. 08:00.",
             "notif_test_sent": "Test sendt. Se i notifikationsbaren.",
             "notif_blocked_in_system": "Notifikationer er blokeret for appen i telefonens indstillinger. Tillad dem der og prøv igen.",
+            "not_enough_vaccine_full": "Ikke nok vaccine på lageret. Tilgængeligt: %1$@ %2$@",
+            "stock_alert_open_storage": "Åbn lager",
         ],
         "pl": [
             "account_type_company": "Ferma / firma",
@@ -5764,6 +5770,8 @@ enum AL {
             "notif_test_text": "Teraz nie ma o czym przypominać. Przypomnienia przychodzą codziennie o 08:00.",
             "notif_test_sent": "Test wysłany. Sprawdź pasek powiadomień.",
             "notif_blocked_in_system": "Powiadomienia aplikacji są zablokowane w ustawieniach telefonu. Zezwól na nie tam i spróbuj ponownie.",
+            "not_enough_vaccine_full": "Za mało szczepionki w magazynie. Dostępne: %1$@ %2$@",
+            "stock_alert_open_storage": "Otwórz magazyn",
         ],
         "es": [
             "account_type_company": "Granja / empresa",
@@ -7201,6 +7209,8 @@ enum AL {
             "notif_test_text": "Ahora no hay nada que recordarle. Los recordatorios llegan cada día a las 08:00.",
             "notif_test_sent": "Prueba enviada. Mire la barra de notificaciones.",
             "notif_blocked_in_system": "Las notificaciones de la app están bloqueadas en los ajustes del teléfono. Permítalas allí e inténtelo de nuevo.",
+            "not_enough_vaccine_full": "No hay suficiente vacuna en el almacén. Disponible: %1$@ %2$@",
+            "stock_alert_open_storage": "Abrir almacén",
         ],
     ]
 

@@ -97,6 +97,7 @@ private struct NormEditorBody: View {
                     .padding(.bottom, 16)
                 }
                 .scrollDismissesKeyboard(.interactively)
+            .keyboardLiftScroll()
             }
             Divider().background(Color(hex: 0xE3EAE8))
             bottomBar

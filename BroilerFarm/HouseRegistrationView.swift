@@ -155,6 +155,7 @@ struct HouseRegistrationView: View {
                 .padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.interactively)
+            .keyboardLiftScroll()
 
             MedBottomBar(
                 reason: formValid ? nil : (problems > 0 ? AL.f("mx_hr_reason", problems) : AL.t("add_silo_required")),

@@ -271,6 +271,7 @@ struct FlockRegistrationView: View {
                 .padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.interactively)
+            .keyboardLiftScroll()
 
             MedBottomBar(
                 reason: problems == 0 ? nil : AL.f("mx_fr_reason", problems),
