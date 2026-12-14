@@ -42,6 +42,8 @@ struct SubscriptionView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         currentCard
 
+                        if paidHere { cancelCard }
+
                         if paidElsewhere {
                             note(SK.f("sk_other_store", providerName(status?.billingProvider ?? "")))
                         } else if sub.loadingProducts {
@@ -50,11 +52,11 @@ struct SubscriptionView: View {
                             note(SK.t("sk_unavailable"))
                         } else {
                             if !paidHere {
-                                planCard(title: AL.t("plan_personal_title"), features: AL.t("plan_personal_features"),
+                                planCard(title: AL.t("plan_personal_title"), features: PG.t("pg_personal_features"),
                                          monthly: SubscriptionStore.personalMonthly, yearly: SubscriptionStore.personalYearly)
                             }
                             if !(paidHere && currentPlan == "FARM_PREMIUM") {
-                                planCard(title: AL.t("plan_farm_title"), features: AL.t("plan_farm_features"),
+                                planCard(title: AL.t("plan_farm_title"), features: PG.t("pg_farm_features"),
                                          monthly: SubscriptionStore.farmMonthly, yearly: SubscriptionStore.farmYearly)
                             }
                         }
@@ -67,13 +69,13 @@ struct SubscriptionView: View {
                         }
                         .disabled(sub.busy)
 
-                        Button {
-                            if let url = URL(string: "https://apps.apple.com/account/subscriptions") { openURL(url) }
-                        } label: {
-                            Text(SK.t("sk_manage"))
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundColor(SC.tealText)
-                                .frame(maxWidth: .infinity, minHeight: 44)
+                        if !paidHere {
+                            Button { openSubscriptions() } label: {
+                                Text(SK.t("sk_manage"))
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundColor(SC.tealText)
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                            }
                         }
 
                         Text(SK.t("sk_legal"))
@@ -138,8 +140,35 @@ struct SubscriptionView: View {
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(SC.groupStroke, lineWidth: 1))
     }
 
+    private func openSubscriptions() {
+        if let url = URL(string: "https://apps.apple.com/account/subscriptions") { openURL(url) }
+    }
+
+    /// Cancel / manage: a big button right under the current plan, so nobody has to look for it.
+    private var cancelCard: some View {
+        VStack(spacing: 8) {
+            Button { openSubscriptions() } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "xmark.circle")
+                        .font(.system(size: 17, weight: .semibold))
+                    Text(PG.t("pg_cancel_sub"))
+                        .font(.system(size: 16, weight: .bold))
+                }
+                .foregroundColor(SC.danger)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(SC.danger, lineWidth: 1.5))
+            }
+            Text(PG.t("pg_cancel_hint"))
+                .font(.system(size: 12))
+                .foregroundColor(SC.sub)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private var planTitle: String {
-        if status?.trial == true { return AL.t("settings_subscription_title") + " \u{00B7} Trial" }
+        if status?.trial == true { return AL.t("settings_subscription_title") + " \u{00B7} " + PG.t("pg_trial") }
         switch currentPlan {
         case "PERSONAL_PREMIUM": return AL.t("plan_personal_title")
         case "FARM_PREMIUM": return AL.t("plan_farm_title")

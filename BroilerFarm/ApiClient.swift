@@ -5,7 +5,8 @@ struct ApiError: LocalizedError {
     let body: String
     /// What the user sees: a plain sentence. The HTTP code stays in brackets for support.
     var errorDescription: String? {
-        if status == 401 || status == 403 { return PX.t("p20_load_session") + " (HTTP \(status))" }
+        if status == 401 { return PX.t("p20_load_session") + " (HTTP \(status))" }
+        if status == 403 { return PG.t("pg_forbidden") + " (HTTP 403)" }
         if status == 0 || status >= 500 { return PX.t("p20_load_server") + " (HTTP \(status))" }
         let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
         if let data = text.data(using: .utf8),

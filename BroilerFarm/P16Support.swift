@@ -236,7 +236,8 @@ enum PX {
     /// A readable reason for a failed load (instead of the raw endpoint name).
     static func loadFailure(_ error: Error?) -> String {
         if let api = error as? ApiError {
-            if api.status == 401 || api.status == 403 { return t("p20_load_session") }
+            if api.status == 401 { return t("p20_load_session") }
+            if api.status == 403 { return PG.t("pg_forbidden") }
             if api.status >= 500 || api.status == 0 { return t("p20_load_server") }
         }
         if error is URLError { return t("p20_load_offline") }

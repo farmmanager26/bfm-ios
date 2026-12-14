@@ -138,9 +138,13 @@ struct SWorkspace: Decodable {
     let subscriptionStatus: String
     let trialEndsAt: String
     let webAccessEnabled: Bool
+    /// Features of the plan that works right now (nil = the server did not say; nothing is locked then).
+    let features: [String]?
+    /// How many poultry houses the plan allows (nil = unknown).
+    let maxHouses: Int?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, type, joinCode, role, plan, subscriptionStatus, trialEndsAt, webAccessEnabled
+        case id, name, type, joinCode, role, plan, subscriptionStatus, trialEndsAt, webAccessEnabled, features, maxHouses
     }
 
     init(from decoder: Decoder) throws {
@@ -154,6 +158,14 @@ struct SWorkspace: Decodable {
         subscriptionStatus = c.str(.subscriptionStatus)
         trialEndsAt = c.str(.trialEndsAt)
         webAccessEnabled = c.flag(.webAccessEnabled)
+        features = try? c.decode([String].self, forKey: .features)
+        maxHouses = try? c.decode(Int.self, forKey: .maxHouses)
+    }
+
+    /// True only when the server listed the plan's features and this one is not among them.
+    func lacksFeature(_ feature: String) -> Bool {
+        guard let features else { return false }
+        return !features.contains { $0.caseInsensitiveCompare(feature) == .orderedSame }
     }
 
     var isOrganization: Bool { type.caseInsensitiveCompare("ORGANIZATION") == .orderedSame }

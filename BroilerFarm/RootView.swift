@@ -131,7 +131,7 @@ struct MainView: View {
         case .dailyLogHouse(let house):
             DailyLogView(house: house)
         case .productivity:
-            ProductivityView()
+            PremiumGate(feature: "PRODUCTIVITY", titleKey: "productivity") { ProductivityView() }
         case .houses:
             HouseListView()
         case .storage:

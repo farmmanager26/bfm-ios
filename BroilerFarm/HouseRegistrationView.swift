@@ -24,12 +24,24 @@ struct HouseRegistrationView: View {
     @State private var toastMessage: String?
     @State private var showHelp = false
     @State private var siloToDelete: String?
+    @State private var limitMessage: String?
+    @State private var showPlans = false
 
     // MARK: validation (Android: updateRegisterButtonState)
 
     private func trimmed(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    private var houseNoMessage: String? { trimmed(houseNo).isEmpty ? AL.t("field_required") : nil }
+    /// Another active poultry house already has this number (the server refuses it too).
+    private func numberTaken(_ number: String) -> Bool {
+        store.houses.contains(where: { !$0.deleted && $0.clientHouseId != editId && sameHouse($0.houseNumber, number) })
+    }
+
+    private var houseNoMessage: String? {
+        let number = trimmed(houseNo)
+        if number.isEmpty { return AL.t("field_required") }
+        if numberTaken(number) { return PG.f("pg_house_duplicate", number) }
+        return nil
+    }
     private var addressMessage: String? { trimmed(address).isEmpty ? AL.t("mx_hr_enter_address") : nil }
 
     private var areaValue: Double? { DLNum.parseDouble(area) }
@@ -190,6 +202,18 @@ struct HouseRegistrationView: View {
         } message: {
             Text(AL.f("delete_silo_message", siloToDelete ?? ""))
         }
+        .alert(PG.t("pg_house_limit_title"), isPresented: Binding(
+            get: { limitMessage != nil },
+            set: { if !$0 { limitMessage = nil } }
+        )) {
+            Button(PG.t("pg_view_plans")) { showPlans = true }
+            Button(AL.t("ok"), role: .cancel) {}
+        } message: {
+            Text(limitMessage ?? "")
+        }
+        .sheet(isPresented: $showPlans) {
+            SubscriptionView()
+        }
         .fullScreenCover(isPresented: $showMap) {
             LocationPickerView { picked in address = picked }
         }
@@ -271,13 +295,20 @@ struct HouseRegistrationView: View {
         }
         if addressMessage != nil { return }
 
-        if store.houses.contains(where: { !$0.deleted && $0.clientHouseId != editId && sameHouse($0.houseNumber, number) }) {
-            toastMessage = AL.t("house_already_exists")
+        if numberTaken(number) {
+            toastMessage = PG.f("pg_house_duplicate", number)
             return
         }
 
         busy = true
         defer { busy = false }
+
+        // The plan decides how many houses a farm may have; say so before sending anything.
+        if editId == nil, let plan = await PlanGate.load(store), let limit = plan.maxHouses, limit > 0,
+           store.houses.filter({ !$0.deleted }).count >= limit {
+            limitMessage = PG.f("pg_house_limit", limit)
+            return
+        }
 
         let now = Int(Date().timeIntervalSince1970 * 1000)
         if let editId {
@@ -294,7 +325,11 @@ struct HouseRegistrationView: View {
             do {
                 try await store.api.sendJSON("PUT", "/api/houses/\(editId)", update)
             } catch {
-                toastMessage = AL.f("error_with_message", error.localizedDescription)
+                if let api = error as? ApiError, api.status == 409 {
+                    toastMessage = PG.f("pg_house_duplicate", number)
+                } else {
+                    toastMessage = AL.f("error_with_message", error.localizedDescription)
+                }
                 return
             }
             await store.load()
@@ -315,7 +350,13 @@ struct HouseRegistrationView: View {
         do {
             try await store.api.sendJSON("POST", "/api/houses/web", body)
         } catch {
-            toastMessage = AL.f("error_with_message", error.localizedDescription)
+            if let api = error as? ApiError, api.status == 409 {
+                toastMessage = PG.f("pg_house_duplicate", number)
+            } else if let api = error as? ApiError, api.status == 403 {
+                limitMessage = PG.t("pg_house_limit_generic")
+            } else {
+                toastMessage = AL.f("error_with_message", error.localizedDescription)
+            }
             return
         }
         await store.load()
